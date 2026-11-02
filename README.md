@@ -64,3 +64,25 @@
 - GCM adds an integrity tag
   - A wrong key or a tampered body makes `decrypt()` return `null` instead of garbage, and nothing crashes
 - Why not Web Crypto: `crypto.subtle` only works on HTTPS or localhost, and the phones load the page over plain HTTP
+
+## Registration and Login (Student 2)
+
+- Passwords are hashed with `bcryptjs` and never stored as plain text
+  - A random salt is added to every password and stored inside the hash, so two users with the same password get different hashes
+  - Cost 10 means 2^10 rounds of work, which makes bcrypt deliberately slow and guessing passwords expensive
+- Usernames: `validateUsername()` accepts 3-20 characters, using letters, digits and `_`
+  - `|` is not allowed because it would break field splitting in protocol 2
+- `register(username, password)` returns `{ ok: true }` or `{ error }`
+  - Checks, in order: valid username, password of at least 6 characters, username not already taken
+- `login(username, password)` returns `{ ok: true }` or `{ error }`
+  - A wrong username and a wrong password give the same error, so an attacker cannot find out which usernames exist
+- Storage: currently an in-memory `Map` behind `getUser()` and `saveUser()`
+  - Moving to SQLite changes only those two functions; `register`, `login` and their tests stay the same
+- Every function returns an error object instead of throwing, so bad input cannot crash the server
+
+## Running Encryption in the Phone Browser (Student 2)
+
+- Web Crypto (`crypto.subtle`) only exists on HTTPS or localhost, and the phones load the page over plain HTTP
+- We use `@noble/ciphers` and `@noble/hashes` instead, which run in any browser
+- The server serves `node_modules/` as static files, and an import map in the page tells the browser where the `@noble` packages live
+- Tested on a phone over HTTP: encryption and decryption work while `crypto.subtle` is `undefined`
