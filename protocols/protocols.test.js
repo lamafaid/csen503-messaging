@@ -3,6 +3,7 @@ import assert from "node:assert";
 import { createMessage } from "./message.js";
 import * as p1 from "./protocol1.js";
 import * as p2 from "./protocol2.js";
+import { deriveKey, encrypt, decrypt } from "./crypto.js";
 
 test("protocol 1 round trip", () =>{
     const m = createMessage({ type: "msg", id: "1", sender: "hala", receiver: "sara", body: "hi"});
@@ -25,3 +26,22 @@ test("protocol 2 rejects bad input", () => {
     const result = p2.decode("hello");
     assert.deepStrictEqual(result.error, "malformed message");
 });
+
+const key = deriveKey("test-passphrase");
+
+test("encryption round trip", () =>{
+    const result = decrypt(key, encrypt(key, "hello"));
+    assert.strictEqual(result, "hello");
+})
+
+test("wrong key returns null", () =>{
+    const enc = encrypt(key, "hello");
+    const result = decrypt(deriveKey("wrong"), enc);
+    assert.strictEqual(result, null);
+})
+
+test("same text encrypts differently", () => {
+    const result1 = encrypt(key, "hello");
+    const result2 = encrypt(key, "hello");
+    assert.notStrictEqual(result1, result2);
+})
