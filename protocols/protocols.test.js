@@ -4,6 +4,7 @@ import { createMessage } from "./message.js";
 import * as p1 from "./protocol1.js";
 import * as p2 from "./protocol2.js";
 import { deriveKey, encrypt, decrypt } from "./crypto.js";
+import { validateUsername, hashPassword, verifyPassword } from "../auth/auth.js";
 
 test("protocol 1 round trip", () =>{
     const m = createMessage({ type: "msg", id: "1", sender: "hala", receiver: "sara", body: "hi"});
@@ -44,4 +45,22 @@ test("same text encrypts differently", () => {
     const result1 = encrypt(key, "hello");
     const result2 = encrypt(key, "hello");
     assert.notStrictEqual(result1, result2);
+})
+
+test("valid username passes", () =>{
+    const result = validateUsername("abcd_1");
+    assert.deepEqual(result, null);
+})
+
+test("username with | is rejected", () =>{
+    const result = validateUsername("ab|cd");
+    assert.deepEqual(result, "username can only use letters, digits and _");
+})
+
+test("password hash and verify", async () =>{
+    const hash = await hashPassword("secret123");
+    const t = await verifyPassword("secret123", hash);
+    assert.deepEqual(t, true);
+    const f = await verifyPassword("wrong", hash)
+    assert.deepEqual(f, false);
 })
