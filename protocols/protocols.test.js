@@ -4,7 +4,7 @@ import { createMessage } from "./message.js";
 import * as p1 from "./protocol1.js";
 import * as p2 from "./protocol2.js";
 import { deriveKey, encrypt, decrypt } from "./crypto.js";
-import { validateUsername, hashPassword, verifyPassword } from "../auth/auth.js";
+import { validateUsername, hashPassword, verifyPassword, register, login } from "../auth/auth.js";
 
 test("protocol 1 round trip", () =>{
     const m = createMessage({ type: "msg", id: "1", sender: "hala", receiver: "sara", body: "hi"});
@@ -63,4 +63,28 @@ test("password hash and verify", async () =>{
     assert.deepEqual(t, true);
     const f = await verifyPassword("wrong", hash)
     assert.deepEqual(f, false);
+})
+
+test("register then login works", async() => {
+    const regResult = await register("user_a", "secret123");
+    assert.deepStrictEqual(regResult, {ok: true});
+    const loginResult = await login("user_a", "secret123");
+    assert.deepStrictEqual(loginResult, {ok: true});
+})
+
+test("duplicate username rejected", async() => {
+    const reg1 = await register("user_b", "secret123");
+    const reg2 = await register("user_b", "secret123");
+    assert.deepStrictEqual((await reg2).error, "username already taken");
+})
+
+test("wrong password rejected", async() => {
+    const regResult = await register("user_c", "secret123");
+    const loginResult = await login("user_c", "nope123");    
+    assert.deepStrictEqual(loginResult.error, "invalid username or password");
+})
+
+test("unknown user rejected", async() => {
+    const loginResult = await login("ghost", "secret123");    
+    assert.deepStrictEqual(loginResult.error, "invalid username or password");    
 })
