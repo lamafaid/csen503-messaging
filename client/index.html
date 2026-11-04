@@ -4,7 +4,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>My Chat</title>
     <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Outfit:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
   </head>
   <body>
     <div id="login-screen">
@@ -14,29 +14,32 @@
     </div>
 
     <div id="chat-list-screen" class="hidden">
-      <h1 id="welcome-text">Your chats</h1>
-      <button id="new-group-button">+ New group</button>
+      <div id="list-header">
+        <h1 id="welcome-text">Your chats</h1>
+        <button id="new-group-button">+ New group</button>
+      </div>
       <input id="search-input" type="text" placeholder="Search chats">
       <div id="tabs">
-    <button class="tab">All</button>
-    <button class="tab">Direct</button>
-    <button class="tab">Groups</button>
+        <button class="tab active">All</button>
+        <button class="tab">Direct</button>
+        <button class="tab">Groups</button>
       </div>
       <ul id="chat-list"></ul>
     </div>
 
     <div id="chat-screen" class="hidden">
-  <div id="chat-header">
-    <button id="back-button">Back</button>
-    <div id="chat-avatar"></div>
-    <h2 id="chat-title"></h2>
-  </div>
-  <div id="messages"></div>
-  <div id="chat-input-bar">
-    <input id="message-input" type="text" placeholder="Type a message">
-    <button id="send-button">Send</button>
-  </div>
-</div>
+      <div id="chat-header">
+        <button id="back-button">Back</button>
+        <div id="chat-avatar"></div>
+        <h2 id="chat-title"></h2>
+        <span id="encryption-chip" class="chip">Encrypted</span>
+      </div>
+      <div id="messages"></div>
+      <div id="chat-input-bar">
+        <input id="message-input" type="text" placeholder="Type a message">
+        <button id="send-button">Send</button>
+      </div>
+    </div>
 
     <script src="script.js"></script>
   </body>

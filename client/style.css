@@ -13,7 +13,6 @@ body {
   font-family: 'DM Sans', Arial, sans-serif;
   color: var(--sent-text);
   background-color: var(--bg);
-  /* soft glow at the top + faint diagonal lines */
   background-image:
     radial-gradient(ellipse at 50% -10%, rgba(207, 195, 196, 0.12), transparent 60%),
     repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 14px);
@@ -95,6 +94,9 @@ ul {
 }
 
 li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   padding: 14px 16px;
   margin-bottom: 10px;
   background-color: var(--panel);
@@ -102,6 +104,89 @@ li {
   border-radius: 12px;
   cursor: pointer;
 }
+
+/* ---------- chat list screen ---------- */
+
+#list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+#list-header h1 {
+  margin: 0;
+  font-size: 34px;
+}
+
+#new-group-button {
+  width: auto;
+  padding: 8px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  background-color: transparent;
+  color: var(--sent-text);
+  border: 1px solid var(--recv-border);
+  border-radius: 999px;
+}
+
+#search-input {
+  padding: 14px 16px;
+  border-radius: 999px;
+  background-color: var(--panel);
+  margin-bottom: 16px;
+}
+
+#tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tab {
+  width: auto;
+  flex: 1;
+  padding: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  background-color: transparent;
+  color: var(--muted);
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+
+.badge {
+  min-width: 22px;
+  padding: 2px 7px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--bg);
+  background-color: var(--accent);
+  border-radius: 999px;
+}
+
+#bottom-bar {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--recv-border);
+}
+
+.nav-item {
+  width: auto;
+  flex: 1;
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  background-color: transparent;
+  color: var(--muted);
+  border: none;
+}
+
+/* ---------- chat screen ---------- */
 
 #chat-screen {
   display: flex;
@@ -141,6 +226,15 @@ li {
   font-family: 'Cormorant Garamond', Georgia, serif;
   font-weight: 700;
   font-size: 20px;
+}
+
+.chip {
+  padding: 3px 10px;
+  font-size: 12px;
+  color: var(--accent);
+  border: 1px solid var(--recv-border);
+  border-radius: 999px;
+  background-color: var(--recv-bg);
 }
 
 #messages {
@@ -210,19 +304,54 @@ li {
   padding: 12px 20px;
 }
 
-#tabs {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
+li {
+  justify-content: flex-start;
+  gap: 12px;
 }
 
-.tab {
-  width: auto;
-  flex: 1;
-  padding: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  background-color: transparent;
+.avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--recv-bg);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+  font-size: 20px;
+}
+
+.badge {
+  margin-left: auto;
+}
+
+.name {
+  font-weight: 700;
+}
+
+.preview {
+  margin-top: 2px;
+  font-size: 13px;
   color: var(--muted);
-  border: 1px solid var(--recv-border);
+}
+
+.meta {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.time {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.badge {
+  background-color: var(--sent-bg);
+  color: var(--sent-text);
 }

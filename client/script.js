@@ -10,17 +10,42 @@ const backButton = document.getElementById("back-button");
 const messages = document.getElementById("messages");
 const messageInput = document.getElementById("message-input");
 const sendButton = document.getElementById("send-button");
+const chatAvatar = document.getElementById("chat-avatar");
 
 const contacts = ["Lama", "Abdelrahman", "Farah", "Habiba", "Project Team"];
 const chatLogs = {};
 let currentContact = "";
-const chatAvatar = document.getElementById("chat-avatar");
 
 function renderChatList() {
   chatList.innerHTML = "";
   contacts.forEach(function (contactName) {
     const li = document.createElement("li");
-    li.textContent = contactName;
+    const info = document.createElement("div");
+info.className = "info";
+const nameEl = document.createElement("div");
+nameEl.className = "name";
+nameEl.textContent = contactName;
+const preview = document.createElement("div");
+preview.className = "preview";
+preview.textContent = "Tap to open the chat";
+info.appendChild(nameEl);
+info.appendChild(preview);
+li.appendChild(info);
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    badge.textContent = "2";
+    const meta = document.createElement("div");
+meta.className = "meta";
+const time = document.createElement("div");
+time.className = "time";
+time.textContent = "2 min";
+meta.appendChild(time);
+meta.appendChild(badge);
+li.appendChild(meta);
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.textContent = contactName[0];
+    li.prepend(avatar);
     li.addEventListener("click", function () {
       openChat(contactName);
     });
@@ -59,7 +84,7 @@ button.addEventListener("click", function () {
     alert("Please enter your name");
     return;
   }
-  welcomeText.textContent = "Welcome, " + name;
+  welcomeText.textContent = "Messages";
   renderChatList();
   loginScreen.classList.add("hidden");
   chatListScreen.classList.remove("hidden");
