@@ -7,6 +7,9 @@ const contacts = ["Sara", "Omar", "Youssef"];
 const chatList = document.getElementById("chat-list");
 const chatScreen = document.getElementById("chat-screen");
 const chatTitle = document.getElementById("chat-title");
+const messages = document.getElementById("messages");
+const messageInput = document.getElementById("message-input");
+const sendButton = document.getElementById("send-button");
 
 function renderChatList() {
   chatList.innerHTML = "";
@@ -44,4 +47,17 @@ const backButton = document.getElementById("back-button");
 backButton.addEventListener("click", function () {
   chatScreen.classList.add("hidden");
   chatListScreen.classList.remove("hidden");
+});
+
+sendButton.addEventListener("click", function () {
+  const text = messageInput.value;
+  if (text === "") {
+    return;
+  }
+
+  const bubble = document.createElement("div");
+  bubble.textContent = text;
+  messages.appendChild(bubble);
+
+  messageInput.value = "";
 });
