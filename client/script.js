@@ -38,3 +38,10 @@ button.addEventListener("click", function () {
   loginScreen.classList.add("hidden");
   chatListScreen.classList.remove("hidden");
 });
+
+const backButton = document.getElementById("back-button");
+
+backButton.addEventListener("click", function () {
+  chatScreen.classList.add("hidden");
+  chatListScreen.classList.remove("hidden");
+});
