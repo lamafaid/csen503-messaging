@@ -11,9 +11,10 @@ const messages = document.getElementById("messages");
 const messageInput = document.getElementById("message-input");
 const sendButton = document.getElementById("send-button");
 
-const contacts = ["Sara", "Omar", "Youssef"];
+const contacts = ["Lama", "Abdelrahman", "Farah", "Habiba", "Project Team"];
 const chatLogs = {};
 let currentContact = "";
+const chatAvatar = document.getElementById("chat-avatar");
 
 function renderChatList() {
   chatList.innerHTML = "";
@@ -30,16 +31,22 @@ function renderChatList() {
 function renderMessages() {
   messages.innerHTML = "";
   const log = chatLogs[currentContact] || [];
-  log.forEach(function (text) {
+  log.forEach(function (text, index) {
     const bubble = document.createElement("div");
+    bubble.className = "bubble sent";
+    if (index === log.length - 1) {
+      bubble.classList.add("pop");
+    }
     bubble.textContent = text;
     messages.appendChild(bubble);
+    messages.scrollTop = messages.scrollHeight;
   });
 }
 
 function openChat(contactName) {
   currentContact = contactName;
   chatTitle.textContent = contactName;
+  chatAvatar.textContent = contactName[0];
   renderMessages();
   chatListScreen.classList.add("hidden");
   chatScreen.classList.remove("hidden");
