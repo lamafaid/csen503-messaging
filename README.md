@@ -64,3 +64,79 @@
 - GCM adds an integrity tag
   - A wrong key or a tampered body makes `decrypt()` return `null` instead of garbage, and nothing crashes
 - Why not Web Crypto: `crypto.subtle` only works on HTTPS or localhost, and the phones load the page over plain HTTP
+## Server and Transport (Student 1)
+
+Code: `server/server.js` (Express + `ws`). Run with `node server/server.js`.
+
+### Task checklist
+
+**Laptop server setup**
+- [x] Fixed port: 8080 (TCP), listening on all interfaces (`0.0.0.0`)
+- [x] Server prints its address at startup (`http://<ip>:8080`), and the phones open that address
+- [x] Firewall rule: inbound TCP 8080, all network profiles
+  - `New-NetFirewallRule -DisplayName "CSEN503 Messaging" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Any` (Administrator PowerShell, once)
+- [x] Serves the client page (`client/`) over plain HTTP
+- [ ] Fixed IP on the demo network: waiting for the TA's answer. Nothing in the code depends on a specific IP, so the server works on any network
+
+**Clients and routing**
+- [x] One record per connected client: username, socket, chosen protocol
+- [x] Messages are routed both ways between any two clients
+- [x] Login required: `POST /api/register` and `POST /api/login` use Student 2's bcrypt code and return a token. A WebSocket without a valid token is closed (code 4001)
+- [x] Each client can use a different protocol (`proto=json` or `proto=text`)
+- [x] `sender` is overwritten with the logged-in username, so nobody can pretend to be someone else
+- [x] Malformed input gets an `error` reply and the server keeps running
+- [x] A message to an unknown user gets an `error` reply
+
+**Unique IDs, sequence numbers, acks**
+- [x] The client creates a unique `id`, and the server ignores ids it has already seen
+- [x] The server acks every accepted message, and acks repeats too, so the client stops re-sending
+- [x] Clients re-send until they get an ack (server side done; the re-send loop is in the client)
+- [~] Sequence number: kept on the server only, to order the offline queue. The shared message format has no `seq` field
+
+**Offline users**
+- [x] Messages for offline users are queued
+- [x] The queue is delivered, oldest first, when the user reconnects
+- [x] If the socket dies during delivery, the unsent messages stay queued
+- [ ] The queue is in memory, so a server restart clears it
+
+**Crash handling**
+- [x] A closed or crashed socket removes only that client
+- [x] A reconnect replaces the old socket and is not removed by the old socket's close event
+- [x] Errors are caught per message, so one bad message cannot stop the server
+- [x] Heartbeat: ping every 15 s, and terminate clients that did not answer, to clear phones that left the Wi-Fi silently
+
+**Rooms (group chat)**
+- [x] `join` message type (`receiver` = group name), added to `TYPES` in `protocols/message.js`
+- [x] A group message goes to every member except the sender
+- [x] Offline members get group messages through the same queue
+- [x] A client that has not joined cannot post to the group
+- [ ] Room membership is in memory, so a restart clears it
+
+**Hand-off to the other students**
+- [x] `sendToUser(msg)` and `sendToRoom(msg)`
+- [x] `events`: `connect`, `disconnect`, and `message` (every accepted message, for Student 4's SQLite storage)
+- [x] `getServerAddresses()`: the `IP:port` the phones should open
+- [x] `stats`: active connections, total connections, messages, duplicates, bytes, errors (for Student 4's `/stats` page)
+
+### How a client connects
+- Login: `POST /api/login` with `{ "username": "...", "password": "..." }` returns `{ "token": "..." }`
+- WebSocket: `ws://<host>/?user=NAME&token=TOKEN&proto=json` (`proto=text` for Protocol 2)
+- The client should use `location.host` instead of a hardcoded IP
+
+### Testing
+- [x] Routing, acks and login checked with two clients (sender gets an ack, receiver gets the message)
+- [x] Offline queue checked by sending to a disconnected user and then reconnecting them
+- [x] Script checks, all passing:
+  - duplicate id delivered once and acked twice
+  - group message reaches members, not the sender or non-members
+  - non-member blocked from posting
+  - unknown receiver gives an error
+  - malformed message gives an error with no crash
+  - bad token rejected
+  - Protocol 2 message routed and acked
+  - one client dying does not affect the others
+- [ ] Not yet tested with the real client on phones over Wi-Fi
+
+### Known limits
+- Users, tokens, the offline queue and room membership are in memory (a server restart clears them)
+- A message written to a socket that dies at that exact moment is not re-sent
