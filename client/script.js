@@ -15,6 +15,7 @@ const chatAvatar = document.getElementById("chat-avatar");
 const contacts = ["Lama", "Abdelrahman", "Farah", "Habiba", "Project Team"];
 const chatLogs = {};
 let currentContact = "";
+let currentProtocol = 1;
 
 function renderChatList() {
   chatList.innerHTML = "";
@@ -129,4 +130,14 @@ setTimeout(function () {
   renderMessages();
 
   messageInput.value = "";
+});
+
+document.querySelectorAll(".protocol").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    currentProtocol = Number(btn.dataset.protocol);
+    document.querySelectorAll(".protocol").forEach(function (b) {
+      b.classList.remove("active");
+    });
+    btn.classList.add("active");
+  });
 });

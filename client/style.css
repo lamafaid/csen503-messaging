@@ -372,3 +372,27 @@ li {
   color: var(--muted);
   margin-top: -4px;
 }
+
+#protocol-switch {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.protocol {
+  width: auto;
+  flex: 1;
+  padding: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  background-color: transparent;
+  color: var(--muted);
+  border: 1px solid var(--recv-border);
+  border-radius: 999px;
+}
+
+.protocol.active {
+  background-color: var(--accent);
+  color: var(--bg);
+  border-color: var(--accent);
+}
