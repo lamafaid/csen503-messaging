@@ -20,32 +20,37 @@ function renderChatList() {
   chatList.innerHTML = "";
   contacts.forEach(function (contactName) {
     const li = document.createElement("li");
+
     const info = document.createElement("div");
-info.className = "info";
-const nameEl = document.createElement("div");
-nameEl.className = "name";
-nameEl.textContent = contactName;
-const preview = document.createElement("div");
-preview.className = "preview";
-preview.textContent = "Tap to open the chat";
-info.appendChild(nameEl);
-info.appendChild(preview);
-li.appendChild(info);
+    info.className = "info";
+    const nameEl = document.createElement("div");
+    nameEl.className = "name";
+    nameEl.textContent = contactName;
+    const preview = document.createElement("div");
+    preview.className = "preview";
+    preview.textContent = "Tap to open the chat";
+    info.appendChild(nameEl);
+    info.appendChild(preview);
+    li.appendChild(info);
+
     const badge = document.createElement("span");
     badge.className = "badge";
     badge.textContent = "2";
+
     const meta = document.createElement("div");
-meta.className = "meta";
-const time = document.createElement("div");
-time.className = "time";
-time.textContent = "2 min";
-meta.appendChild(time);
-meta.appendChild(badge);
-li.appendChild(meta);
+    meta.className = "meta";
+    const time = document.createElement("div");
+    time.className = "time";
+    time.textContent = "2 min";
+    meta.appendChild(time);
+    meta.appendChild(badge);
+    li.appendChild(meta);
+
     const avatar = document.createElement("div");
     avatar.className = "avatar";
     avatar.textContent = contactName[0];
     li.prepend(avatar);
+
     li.addEventListener("click", function () {
       openChat(contactName);
     });
@@ -55,6 +60,13 @@ li.appendChild(meta);
 
 function renderMessages() {
   messages.innerHTML = "";
+
+  // Temporary demo message, to be removed once the real server works
+  const demo = document.createElement("div");
+  demo.className = "bubble received";
+  demo.textContent = "Hey! This is a demo received message.";
+  messages.appendChild(demo);
+
   const log = chatLogs[currentContact] || [];
   log.forEach(function (text, index) {
     const bubble = document.createElement("div");

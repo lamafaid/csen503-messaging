@@ -355,3 +355,13 @@ li {
   background-color: var(--sent-bg);
   color: var(--sent-text);
 }
+
+#chat-header {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--recv-border);
+}
+
+#back-button {
+  padding: 6px 12px;
+  font-size: 18px;
+}
