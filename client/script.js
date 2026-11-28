@@ -11,6 +11,7 @@ const messages = document.getElementById("messages");
 const messageInput = document.getElementById("message-input");
 const sendButton = document.getElementById("send-button");
 const chatAvatar = document.getElementById("chat-avatar");
+const typingIndicator = document.getElementById("typing-indicator");
 
 const contacts = ["Lama", "Abdelrahman", "Farah", "Habiba", "Project Team"];
 const chatLogs = {};
@@ -77,12 +78,15 @@ function renderMessages() {
     }
     bubble.textContent = message.text;
     messages.appendChild(bubble);
+
     const status = document.createElement("div");
-status.className = "status";
-status.textContent = message.status === "sending" ? "Sending..." : "Delivered";
-messages.appendChild(status);
-    messages.scrollTop = messages.scrollHeight;
+    status.className = "status";
+    status.textContent = message.status === "sending" ? "Sending..." : "Delivered";
+    messages.appendChild(status);
   });
+
+  messages.appendChild(typingIndicator);
+  messages.scrollTop = messages.scrollHeight;
 }
 
 function openChat(contactName) {
@@ -112,6 +116,11 @@ backButton.addEventListener("click", function () {
   chatListScreen.classList.remove("hidden");
 });
 
+function setTyping(on) {
+  typingIndicator.classList.toggle("hidden", !on);
+  messages.scrollTop = messages.scrollHeight;
+}
+
 sendButton.addEventListener("click", function () {
   const text = messageInput.value;
   if (text === "") {
@@ -122,11 +131,15 @@ sendButton.addEventListener("click", function () {
     chatLogs[currentContact] = [];
   }
   const message = { text: text, status: "sending" };
-chatLogs[currentContact].push(message);
-setTimeout(function () {
-  message.status = "delivered";
-  renderMessages();
-}, 1000);
+  chatLogs[currentContact].push(message);
+  setTimeout(function () {
+    message.status = "delivered";
+    renderMessages();
+    setTyping(true);
+    setTimeout(function () {
+      setTyping(false);
+    }, 1500);
+  }, 1000);
   renderMessages();
 
   messageInput.value = "";
