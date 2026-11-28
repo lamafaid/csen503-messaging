@@ -68,14 +68,18 @@ function renderMessages() {
   messages.appendChild(demo);
 
   const log = chatLogs[currentContact] || [];
-  log.forEach(function (text, index) {
+  log.forEach(function (message, index) {
     const bubble = document.createElement("div");
     bubble.className = "bubble sent";
     if (index === log.length - 1) {
       bubble.classList.add("pop");
     }
-    bubble.textContent = text;
+    bubble.textContent = message.text;
     messages.appendChild(bubble);
+    const status = document.createElement("div");
+status.className = "status";
+status.textContent = message.status === "sending" ? "Sending..." : "Delivered";
+messages.appendChild(status);
     messages.scrollTop = messages.scrollHeight;
   });
 }
@@ -116,7 +120,12 @@ sendButton.addEventListener("click", function () {
   if (!chatLogs[currentContact]) {
     chatLogs[currentContact] = [];
   }
-  chatLogs[currentContact].push(text);
+  const message = { text: text, status: "sending" };
+chatLogs[currentContact].push(message);
+setTimeout(function () {
+  message.status = "delivered";
+  renderMessages();
+}, 1000);
   renderMessages();
 
   messageInput.value = "";
