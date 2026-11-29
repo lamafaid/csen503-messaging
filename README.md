@@ -22,6 +22,7 @@
   - `msg`: normal chat message
   - `ack`: server confirms receipt (same `id`); clients re-send until they get one
   - `error`: reply to a malformed message; `body` holds the reason
+  - `join`: a client joins a group (room); used for group chat
 - `validateMessage()` checks every decoded message and returns `null` if valid, or an error string
 - Strict validation means malformed input gets an `error` reply instead of crashing the server
 
