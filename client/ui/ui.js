@@ -135,7 +135,11 @@ if (pos !== -1) {
   if (already) {
     return;
   }
-  chatLogs[msg.sender].push({ id: msg.id, text: msg.body, mine: false });
+  let text = msg.body;
+if (cryptoKey) {
+  text = cryptoModule.decrypt(cryptoKey, msg.body) || "[could not decrypt]";
+}
+chatLogs[msg.sender].push({ id: msg.id, text: text, mine: false });
   if (msg.sender === currentContact) {
     renderMessages();
   }
@@ -149,6 +153,9 @@ button.addEventListener("click", function () {
     return;
   }
   myName = name;
+  const pass = document.getElementById("passphrase-input").value;
+  cryptoKey = pass ? cryptoModule.deriveKey(pass) : null;
+  document.getElementById("encryption-chip").textContent = cryptoKey ? "Encrypted" : "Not encrypted";
   connect();
   welcomeText.textContent = "Messages";
   renderChatList();
@@ -178,7 +185,7 @@ sendButton.addEventListener("click", function () {
     sender: myName,
     receiver: currentContact,
     timestamp: Date.now(),
-    body: text,
+    body: cryptoKey ? cryptoModule.encrypt(cryptoKey, text) : text,
   });
   renderMessages();
 

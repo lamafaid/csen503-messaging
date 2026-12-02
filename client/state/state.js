@@ -12,3 +12,4 @@ let currentTab = "All";
 let searchText = "";
 let myName = "";
 const outbox = [];
+let cryptoKey = null;

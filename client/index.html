@@ -11,6 +11,7 @@
     <div id="login-screen">
       <h1>Login</h1>
       <input id="name-input" type="text" placeholder="Enter your name">
+      <input id="passphrase-input" type="password" placeholder="Shared passphrase (optional)">
       <button id="join-button">Join chat</button>
     </div>
 
@@ -50,10 +51,20 @@
     <script src="state/state.js"></script>
     <script src="network/network.js"></script>
     <script src="ui/ui.js"></script>
-    <script type="module">
+    <script type="importmap">
+  {
+    "imports": {
+      "@noble/hashes/": "/node_modules/@noble/hashes/",
+      "@noble/ciphers/": "/node_modules/@noble/ciphers/"
+    }
+  }
+</script>
+<script type="module">
   import * as p1 from "../protocols/protocol1.js";
   import * as p2 from "../protocols/protocol2.js";
+  import * as c from "../protocols/crypto.js";
   window.protocolModules = { 1: p1, 2: p2 };
+  window.cryptoModule = c;
 </script>
     
   </body>
