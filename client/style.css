@@ -428,3 +428,18 @@ li {
   0%, 80%, 100% { opacity: 0.3; transform: translateY(0); }
   40% { opacity: 1; transform: translateY(-4px); }
 }
+
+#message-input {
+  padding: 14px 18px;
+  border-radius: 999px;
+}
+
+#send-button {
+  padding: 12px 22px;
+  border-radius: 999px;
+}
+
+.tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}

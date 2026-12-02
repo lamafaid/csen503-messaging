@@ -13,14 +13,20 @@ const sendButton = document.getElementById("send-button");
 const chatAvatar = document.getElementById("chat-avatar");
 const typingIndicator = document.getElementById("typing-indicator");
 
-const contacts = ["Lama", "Abdelrahman", "Farah", "Habiba", "Project Team"];
-const chatLogs = {};
-let currentContact = "";
-let currentProtocol = 1;
-
 function renderChatList() {
   chatList.innerHTML = "";
-  contacts.forEach(function (contactName) {
+
+  const visible = contacts.filter(function (contact) {
+    const matchesSearch = contact.name.toLowerCase().startsWith(searchText.toLowerCase());
+    const matchesTab =
+      currentTab === "All" ||
+      (currentTab === "Direct" && !contact.isGroup) ||
+      (currentTab === "Groups" && contact.isGroup);
+    return matchesSearch && matchesTab;
+  });
+
+  visible.forEach(function (contact) {
+    const contactName = contact.name;
     const li = document.createElement("li");
 
     const info = document.createElement("div");
@@ -98,6 +104,11 @@ function openChat(contactName) {
   chatScreen.classList.remove("hidden");
 }
 
+function setTyping(on) {
+  typingIndicator.classList.toggle("hidden", !on);
+  messages.scrollTop = messages.scrollHeight;
+}
+
 button.addEventListener("click", function () {
   const name = nameInput.value;
 
@@ -115,11 +126,6 @@ backButton.addEventListener("click", function () {
   chatScreen.classList.add("hidden");
   chatListScreen.classList.remove("hidden");
 });
-
-function setTyping(on) {
-  typingIndicator.classList.toggle("hidden", !on);
-  messages.scrollTop = messages.scrollHeight;
-}
 
 sendButton.addEventListener("click", function () {
   const text = messageInput.value;
@@ -152,5 +158,27 @@ document.querySelectorAll(".protocol").forEach(function (btn) {
       b.classList.remove("active");
     });
     btn.classList.add("active");
+  });
+});
+
+messageInput.addEventListener("keydown", function (event) {
+  if (event.key === "Enter") {
+    sendButton.click();
+  }
+});
+
+document.getElementById("search-input").addEventListener("input", function (event) {
+  searchText = event.target.value;
+  renderChatList();
+});
+
+document.querySelectorAll(".tab").forEach(function (tab) {
+  tab.addEventListener("click", function () {
+    currentTab = tab.textContent;
+    document.querySelectorAll(".tab").forEach(function (t) {
+      t.classList.remove("active");
+    });
+    tab.classList.add("active");
+    renderChatList();
   });
 });
