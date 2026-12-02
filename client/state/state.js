@@ -11,3 +11,4 @@ let currentProtocol = 1;
 let currentTab = "All";
 let searchText = "";
 let myName = "";
+const outbox = [];

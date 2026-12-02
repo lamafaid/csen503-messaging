@@ -1,20 +1,32 @@
 let socket = null;
+let retryDelay = 1000;
 
-function setStatus(online) {
+function setStatus(online, text) {
   const el = document.getElementById("connection-status");
-  el.textContent = online ? "Connected" : "Offline";
+  el.textContent = text;
   el.classList.toggle("online", online);
 }
 
+function flushOutbox() {
+  outbox.forEach(function (msg) {
+    socket.send(JSON.stringify(msg));
+  });
+}
+
 function connect() {
-  socket = new WebSocket("ws://localhost:8080");
+  const host = location.hostname || "localhost";
+  socket = new WebSocket("ws://" + host + ":8080");
 
   socket.addEventListener("open", function () {
-    setStatus(true);
+    retryDelay = 1000;
+    setStatus(true, "Connected");
+    flushOutbox();
   });
 
   socket.addEventListener("close", function () {
-    setStatus(false);
+    setStatus(false, "Reconnecting...");
+    setTimeout(connect, retryDelay);
+    retryDelay = Math.min(retryDelay * 2, 10000);
   });
 
   socket.addEventListener("message", function (event) {
@@ -24,6 +36,7 @@ function connect() {
 }
 
 function sendToServer(msg) {
+  outbox.push(msg);
   if (socket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify(msg));
   }

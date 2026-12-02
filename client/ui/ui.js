@@ -107,6 +107,12 @@ function setTyping(on) {
 
 function handleIncoming(msg) {
   if (msg.sender === myName) {
+    const pos = outbox.findIndex(function (m) {
+  return m.id === msg.id;
+});
+if (pos !== -1) {
+  outbox.splice(pos, 1);
+}
     const log = chatLogs[msg.receiver] || [];
     const found = log.find(function (m) {
       return m.id === msg.id;
