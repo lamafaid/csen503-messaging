@@ -451,3 +451,20 @@ li {
 #connection-status.online {
   color: #8fd4a8;
 }
+
+textarea {
+  box-sizing: border-box;
+  padding: 14px 18px;
+  font-family: inherit;
+  font-size: 16px;
+  background-color: var(--panel);
+  color: var(--sent-text);
+  border: 1px solid var(--recv-border);
+  border-radius: 20px;
+  resize: none;
+  max-height: 120px;
+}
+
+.bubble {
+  white-space: pre-wrap;
+}

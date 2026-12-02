@@ -196,7 +196,8 @@ document.querySelectorAll(".protocol").forEach(function (btn) {
 });
 
 messageInput.addEventListener("keydown", function (event) {
-  if (event.key === "Enter") {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
     sendButton.click();
   }
 });
