@@ -109,6 +109,19 @@ function setTyping(on) {
   messages.scrollTop = messages.scrollHeight;
 }
 
+function handleIncoming(msg) {
+  const log = chatLogs[msg.receiver] || [];
+  const found = log.find(function (m) {
+    return m.id === msg.id;
+  });
+  if (found) {
+    found.status = "delivered";
+  }
+  if (msg.receiver === currentContact) {
+    renderMessages();
+  }
+}
+
 button.addEventListener("click", function () {
   const name = nameInput.value;
 
@@ -116,6 +129,8 @@ button.addEventListener("click", function () {
     alert("Please enter your name");
     return;
   }
+  myName = name;
+  connect();
   welcomeText.textContent = "Messages";
   renderChatList();
   loginScreen.classList.add("hidden");
@@ -136,16 +151,16 @@ sendButton.addEventListener("click", function () {
   if (!chatLogs[currentContact]) {
     chatLogs[currentContact] = [];
   }
-  const message = { text: text, status: "sending" };
-  chatLogs[currentContact].push(message);
-  setTimeout(function () {
-    message.status = "delivered";
-    renderMessages();
-    setTyping(true);
-    setTimeout(function () {
-      setTyping(false);
-    }, 1500);
-  }, 1000);
+  const id = myName + "-" + Date.now();
+  chatLogs[currentContact].push({ id: id, text: text, status: "sending" });
+  sendToServer({
+    type: "message",
+    id: id,
+    sender: myName,
+    receiver: currentContact,
+    timestamp: Date.now(),
+    body: text,
+  });
   renderMessages();
 
   messageInput.value = "";
