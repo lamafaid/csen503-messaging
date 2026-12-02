@@ -69,26 +69,22 @@ function renderChatList() {
 function renderMessages() {
   messages.innerHTML = "";
 
-  // Temporary demo message, to be removed once the real server works
-  const demo = document.createElement("div");
-  demo.className = "bubble received";
-  demo.textContent = "Hey! This is a demo received message.";
-  messages.appendChild(demo);
-
   const log = chatLogs[currentContact] || [];
   log.forEach(function (message, index) {
     const bubble = document.createElement("div");
-    bubble.className = "bubble sent";
+    bubble.className = message.mine ? "bubble sent" : "bubble received";
     if (index === log.length - 1) {
       bubble.classList.add("pop");
     }
     bubble.textContent = message.text;
     messages.appendChild(bubble);
 
-    const status = document.createElement("div");
-    status.className = "status";
-    status.textContent = message.status === "sending" ? "Sending..." : "Delivered";
-    messages.appendChild(status);
+    if (message.mine) {
+      const status = document.createElement("div");
+      status.className = "status";
+      status.textContent = message.status === "sending" ? "Sending..." : "Delivered";
+      messages.appendChild(status);
+    }
   });
 
   messages.appendChild(typingIndicator);
@@ -110,14 +106,31 @@ function setTyping(on) {
 }
 
 function handleIncoming(msg) {
-  const log = chatLogs[msg.receiver] || [];
-  const found = log.find(function (m) {
+  if (msg.sender === myName) {
+    const log = chatLogs[msg.receiver] || [];
+    const found = log.find(function (m) {
+      return m.id === msg.id;
+    });
+    if (found) {
+      found.status = "delivered";
+    }
+    if (msg.receiver === currentContact) {
+      renderMessages();
+    }
+    return;
+  }
+
+  if (!chatLogs[msg.sender]) {
+    chatLogs[msg.sender] = [];
+  }
+  const already = chatLogs[msg.sender].some(function (m) {
     return m.id === msg.id;
   });
-  if (found) {
-    found.status = "delivered";
+  if (already) {
+    return;
   }
-  if (msg.receiver === currentContact) {
+  chatLogs[msg.sender].push({ id: msg.id, text: msg.body, mine: false });
+  if (msg.sender === currentContact) {
     renderMessages();
   }
 }
@@ -152,7 +165,7 @@ sendButton.addEventListener("click", function () {
     chatLogs[currentContact] = [];
   }
   const id = myName + "-" + Date.now();
-  chatLogs[currentContact].push({ id: id, text: text, status: "sending" });
+  chatLogs[currentContact].push({ id: id, text: text, status: "sending", mine: true });
   sendToServer({
     type: "message",
     id: id,

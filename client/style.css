@@ -443,3 +443,11 @@ li {
   color: var(--accent);
   border-bottom-color: var(--accent);
 }
+
+#connection-status {
+  margin-bottom: 16px;
+}
+
+#connection-status.online {
+  color: #8fd4a8;
+}
