@@ -173,7 +173,7 @@ sendButton.addEventListener("click", function () {
   const id = myName + "-" + Date.now();
   chatLogs[currentContact].push({ id: id, text: text, status: "sending", mine: true });
   sendToServer({
-    type: "message",
+    type: "msg",
     id: id,
     sender: myName,
     receiver: currentContact,

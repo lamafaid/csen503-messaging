@@ -7,9 +7,13 @@ function setStatus(online, text) {
   el.classList.toggle("online", online);
 }
 
+function wire(msg) {
+  return protocolModules[currentProtocol].encode(msg);
+}
+
 function flushOutbox() {
   outbox.forEach(function (msg) {
-    socket.send(JSON.stringify(msg));
+    socket.send(wire(msg));
   });
 }
 
@@ -29,16 +33,20 @@ function connect() {
     retryDelay = Math.min(retryDelay * 2, 10000);
   });
 
-  socket.addEventListener("message", function (event) {
-    const msg = JSON.parse(event.data);
-    handleIncoming(msg);
-  });
+socket.addEventListener("message", function (event) {
+  const result = protocolModules[currentProtocol].decode(event.data);
+  if (result.error) {
+    console.log("Bad message:", result.error);
+    return;
+  }
+  handleIncoming(result.message);
+});
 }
 
 function sendToServer(msg) {
   outbox.push(msg);
   if (socket && socket.readyState === WebSocket.OPEN) {
-    socket.send(JSON.stringify(msg));
+    socket.send(wire(msg));
   }
 }
 

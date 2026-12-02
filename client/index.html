@@ -50,6 +50,12 @@
     <script src="state/state.js"></script>
     <script src="network/network.js"></script>
     <script src="ui/ui.js"></script>
+    <script type="module">
+  import * as p1 from "../protocols/protocol1.js";
+  import * as p2 from "../protocols/protocol2.js";
+  window.protocolModules = { 1: p1, 2: p2 };
+</script>
+    
   </body>
 
 </html>
