@@ -3,7 +3,7 @@ const contacts = [
   { name: "Abdelrahman", isGroup: false },
   { name: "Farah", isGroup: false },
   { name: "Habiba", isGroup: false },
-  { name: "Project Team", isGroup: true },
+  { name: "Project Team", isGroup: true, members: [] },
 ];
 const chatLogs = {};
 let currentContact = "";

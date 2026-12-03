@@ -455,3 +455,35 @@ body.typing #chat-screen {
 body:has(#chat-screen:not(.hidden)) {
   overflow: hidden;
 }
+
+.msg-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  align-self: flex-start;
+  max-width: 88%;
+}
+
+.msg-row .bubble {
+  max-width: 100%;
+}
+
+.mini-avatar {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background-color: var(--recv-bg);
+  border: 1px solid var(--accent);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.bubble .sender-name {
+  margin: 0 0 3px;
+  font-size: 12px;
+}

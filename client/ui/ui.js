@@ -29,6 +29,14 @@ function renderChatList() {
       (currentTab === "Groups" && contact.isGroup);
     return matchesSearch && matchesTab;
   });
+  
+    function lastTime(contact) {
+    const log = chatLogs[contact.name] || [];
+    return log.length ? log[log.length - 1].time : 0;
+  }
+  visible.sort(function (a, b) {
+    return lastTime(b) - lastTime(a);
+  });
 
   visible.forEach(function (contact) {
     const contactName = contact.name;
@@ -83,6 +91,16 @@ function renderChatList() {
   });
 }
 
+const nameColors = ["#e8b4b8", "#cfc3c4", "#d9a79a", "#b8c4d9", "#c9b8d9", "#a8d0b8"];
+
+function senderColor(name) {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) {
+    h = (h * 31 + name.charCodeAt(i)) % nameColors.length;
+  }
+  return nameColors[h];
+}
+
 function renderMessages() {
   messages.innerHTML = "";
 
@@ -97,15 +115,34 @@ function renderMessages() {
     if (index === log.length - 1) {
       bubble.classList.add("pop");
     }
-    bubble.textContent = message.text;
 
-    if (!message.mine && inGroup) {
+    const showSender = !message.mine && inGroup;
+    if (showSender) {
       const who = document.createElement("div");
       who.className = "sender-name";
       who.textContent = message.sender;
-      messages.appendChild(who);
+      who.style.color = senderColor(message.sender);
+      bubble.appendChild(who);
     }
-    messages.appendChild(bubble);
+
+    const body = document.createElement("div");
+    body.textContent = message.text;
+    bubble.appendChild(body);
+
+    if (showSender) {
+      const row = document.createElement("div");
+      row.className = "msg-row";
+      const avatar = document.createElement("div");
+      avatar.className = "mini-avatar";
+      avatar.textContent = message.sender[0];
+      avatar.style.color = senderColor(message.sender);
+      avatar.style.borderColor = senderColor(message.sender);
+      row.appendChild(avatar);
+      row.appendChild(bubble);
+      messages.appendChild(row);
+    } else {
+      messages.appendChild(bubble);
+    }
 
     if (message.mine) {
       const status = document.createElement("div");
@@ -171,9 +208,16 @@ function handleIncoming(msg) {
     return;
   }
 
-  const group = contacts.find(function (c) {
+  let group = contacts.find(function (c) {
     return c.isGroup && c.name === msg.receiver;
   });
+  if (!group && msg.receiver !== myName) {
+    group = { name: msg.receiver, isGroup: true, members: [] };
+    contacts.push(group);
+  }
+  if (group && !group.members.includes(msg.sender)) {
+    group.members.push(msg.sender);
+  }
   const key = group ? msg.receiver : msg.sender;
 
   if (!chatLogs[key]) {
