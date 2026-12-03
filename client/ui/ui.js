@@ -253,3 +253,15 @@ document.getElementById("test-button").addEventListener("click", function () {
     });
   }
 });
+
+const newGroupScreen = document.getElementById("new-group-screen");
+
+document.getElementById("new-group-button").addEventListener("click", function () {
+  chatListScreen.classList.add("hidden");
+  newGroupScreen.classList.remove("hidden");
+});
+
+document.getElementById("cancel-group-button").addEventListener("click", function () {
+  newGroupScreen.classList.add("hidden");
+  chatListScreen.classList.remove("hidden");
+});

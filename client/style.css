@@ -498,3 +498,8 @@ textarea {
 #test-tools-box summary {
   cursor: pointer;
 }
+
+#new-group-screen {
+  width: 100%;
+  max-width: 400px;
+}
