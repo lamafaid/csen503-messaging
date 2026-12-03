@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import { getUser as dbGetUser, createUser } from "../server/db.js";
 
 export async function hashPassword(password) {
     return bcrypt.hash(password, 10);
@@ -15,13 +16,13 @@ export function validateUsername(username){
     return null;
 }
 
-const users = new Map();
+// Users are now stored in SQLite (Student 4's server/db.js) so they survive a server restart.
 export function getUser(username){
-    return users.get(username)
+    return dbGetUser(username)?.password_hash;
 }
 
 export function saveUser(username, hash){
-    users.set(username, hash);
+    createUser(username, hash);
 }
 
 export async function register(username, password) {
