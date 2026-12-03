@@ -24,6 +24,10 @@ export function saveUser(username, hash){
     users.set(username, hash);
 }
 
+export function listUsers(){
+    return [...users.keys()];
+}
+
 export async function register(username, password) {
     const problem = validateUsername(username);
     if(problem)
