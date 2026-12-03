@@ -102,6 +102,7 @@ function senderColor(name) {
 }
 
 function renderMessages() {
+    updateSubtitle();
   messages.innerHTML = "";
 
   const log = chatLogs[currentContact] || [];
@@ -147,7 +148,13 @@ function renderMessages() {
     if (message.mine) {
       const status = document.createElement("div");
       status.className = "status";
-      status.textContent = message.status === "sending" ? "Sending..." : "Delivered";
+            if (message.status === "sending") {
+        status.textContent = "Sending...";
+      } else if (message.status === "failed") {
+        status.textContent = "Failed: " + message.error;
+      } else {
+        status.textContent = "Delivered";
+      }
       messages.appendChild(status);
     }
   });
@@ -181,6 +188,14 @@ function setTyping(on) {
 }
 
 function handleIncoming(msg) {
+    if (msg.type === "ack") {
+    handleAck(msg);
+    return;
+  }
+  if (msg.type === "error") {
+    handleError(msg);
+    return;
+  }
   if (msg.sender === myName) {
     if (sentTimes[msg.id] !== undefined) {
       latencies.push(performance.now() - sentTimes[msg.id]);
@@ -412,6 +427,7 @@ document.getElementById("create-group-button").addEventListener("click", functio
   }
 
   contacts.push({ name: groupName, isGroup: true, members: members });
+    joinGroup(groupName);
   document.getElementById("group-name-input").value = "";
   newGroupScreen.classList.add("hidden");
   chatListScreen.classList.remove("hidden");
@@ -443,4 +459,82 @@ function backToLogin() {
   newGroupScreen.classList.add("hidden");
   loginScreen.classList.remove("hidden");
   showLoginError("Please log in again");
+}
+
+function findLogged(id) {
+  for (const key in chatLogs) {
+    const found = chatLogs[key].find(function (m) {
+      return m.id === id;
+    });
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}
+
+function removeFromOutbox(id) {
+  const pos = outbox.findIndex(function (m) {
+    return m.id === id;
+  });
+  if (pos !== -1) {
+    outbox.splice(pos, 1);
+  }
+}
+
+function handleAck(msg) {
+  removeFromOutbox(msg.id);
+
+  if (sentTimes[msg.id] !== undefined) {
+    latencies.push(performance.now() - sentTimes[msg.id]);
+    delete sentTimes[msg.id];
+    const avg = latencies.reduce(function (a, b) { return a + b; }, 0) / latencies.length;
+    document.getElementById("test-result").textContent =
+      latencies.length + " done, avg " + avg.toFixed(1) + " ms";
+  }
+
+  const found = findLogged(msg.id);
+  if (found) {
+    found.status = "delivered";
+  }
+  renderMessages();
+}
+
+function handleError(msg) {
+  removeFromOutbox(msg.id);
+  const found = findLogged(msg.id);
+  if (found) {
+    found.status = "failed";
+    found.error = msg.body;
+  }
+  renderMessages();
+}
+
+backButton.addEventListener("click", function () {
+  renderChatList();
+  chatScreen.classList.add("hidden");
+  chatListScreen.classList.remove("hidden");
+});
+
+function joinGroup(name) {
+  sendToServer({
+    type: "join",
+    id: myName + "-join-" + name + "-" + Date.now(),
+    sender: myName,
+    receiver: name,
+    timestamp: Date.now(),
+    body: "",
+  });
+}
+
+function updateSubtitle() {
+  const contact = contacts.find(function (c) {
+    return c.name === currentContact;
+  });
+  const subtitle = document.getElementById("chat-subtitle");
+  if (contact && contact.isGroup && contact.members) {
+    subtitle.textContent = contact.members.concat("You").join(", ");
+  } else {
+    subtitle.textContent = "";
+  }
 }

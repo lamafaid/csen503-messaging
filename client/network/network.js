@@ -29,6 +29,11 @@ function connect() {
     retryDelay = 1000;
     setStatus(true, "Connected");
     flushOutbox();
+        contacts.forEach(function (c) {
+      if (c.isGroup) {
+        joinGroup(c.name);
+      }
+    });
   });
 
   socket.addEventListener("close", function (event) {
