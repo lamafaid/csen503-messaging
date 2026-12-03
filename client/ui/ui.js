@@ -265,3 +265,26 @@ document.getElementById("cancel-group-button").addEventListener("click", functio
   newGroupScreen.classList.add("hidden");
   chatListScreen.classList.remove("hidden");
 });
+
+document.getElementById("create-group-button").addEventListener("click", function () {
+  const groupName = document.getElementById("group-name-input").value.trim();
+  const membersText = document.getElementById("group-members-input").value;
+
+  if (groupName === "") {
+    alert("Please enter a group name");
+    return;
+  }
+
+  const members = membersText
+    .split(",")
+    .map(function (m) { return m.trim(); })
+    .filter(function (m) { return m !== ""; });
+
+  contacts.push({ name: groupName, isGroup: true, members: members });
+
+  document.getElementById("group-name-input").value = "";
+  document.getElementById("group-members-input").value = "";
+  newGroupScreen.classList.add("hidden");
+  chatListScreen.classList.remove("hidden");
+  renderChatList();
+});
