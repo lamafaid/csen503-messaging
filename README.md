@@ -1,5 +1,14 @@
 # csen503-messaging
 
+A real-time client-server messaging system. One laptop runs the server, and each team member's phone is a client in the mobile browser, all on the same Wi-Fi.
+
+## How to Run
+
+- Install Node.js (LTS), then run `npm install` in the repo root
+- Start the server: `node server/server.js`
+- The server prints its address (`http://<ip>:8080`); open it on each phone connected to the same Wi-Fi
+- Run the unit tests: `node --test`
+
 ## Tech Stack
 
 - Language: JavaScript (Node.js LTS), used for both server and client
@@ -22,7 +31,7 @@
   - `msg`: normal chat message
   - `ack`: server confirms receipt (same `id`); clients re-send until they get one
   - `error`: reply to a malformed message; `body` holds the reason
-  - `join`: a client joins a group (room); used for group chat
+  - `join`: a client joins the group named in `receiver`; the first join creates the group
 - `validateMessage()` checks every decoded message and returns `null` if valid, or an error string
 - Strict validation means malformed input gets an `error` reply instead of crashing the server
 
@@ -65,6 +74,11 @@
 - GCM adds an integrity tag
   - A wrong key or a tampered body makes `decrypt()` return `null` instead of garbage, and nothing crashes
 - Why not Web Crypto: `crypto.subtle` only works on HTTPS or localhost, and the phones load the page over plain HTTP
+- Key sharing: the group agrees on a passphrase outside the app and types it on each phone; it is never sent to the server
+- Known limits:
+  - Sender, receiver and timestamp are visible to the server (needed for routing)
+  - The passphrase has to be shared by hand, and anyone who knows it can read that chat
+  - No forward secrecy: one leaked passphrase exposes every message encrypted with it
 
 ## Registration and Login (Student 2)
 
@@ -77,16 +91,19 @@
   - Checks, in order: valid username, password of at least 6 characters, username not already taken
 - `login(username, password)` returns `{ ok: true }` or `{ error }`
   - A wrong username and a wrong password give the same error, so an attacker cannot find out which usernames exist
+- `listUsers()` returns the registered usernames (never the hashes), for the contact list
 - Storage: currently an in-memory `Map` behind `getUser()` and `saveUser()`
   - Moving to SQLite changes only those two functions; `register`, `login` and their tests stay the same
 - Every function returns an error object instead of throwing, so bad input cannot crash the server
+- Known limits: users, tokens and the offline queue are in memory until the SQLite swap, so a restart clears them
 
 ## Running Encryption in the Phone Browser (Student 2)
 
 - Web Crypto (`crypto.subtle`) only exists on HTTPS or localhost, and the phones load the page over plain HTTP
 - We use `@noble/ciphers` and `@noble/hashes` instead, which run in any browser
-- The server serves `node_modules/` as static files, and an import map in the page tells the browser where the `@noble` packages live
+- The page needs `protocols/` and `node_modules/` served as static files, and an import map in the page tells the browser where the `@noble` packages live
 - Tested on a phone over HTTP: encryption and decryption work while `crypto.subtle` is `undefined`
+
 ## Server and Transport (Student 1)
 
 Code: `server/server.js` (Express + `ws`). Run with `node server/server.js`.
