@@ -107,6 +107,13 @@ function setTyping(on) {
 
 function handleIncoming(msg) {
   if (msg.sender === myName) {
+    if (sentTimes[msg.id] !== undefined) {
+  latencies.push(performance.now() - sentTimes[msg.id]);
+  delete sentTimes[msg.id];
+  const avg = latencies.reduce(function (a, b) { return a + b; }, 0) / latencies.length;
+  document.getElementById("test-result").textContent =
+    latencies.length + " done, avg " + avg.toFixed(1) + " ms";
+}
     const pos = outbox.findIndex(function (m) {
   return m.id === msg.id;
 });
@@ -223,4 +230,26 @@ document.querySelectorAll(".tab").forEach(function (tab) {
     tab.classList.add("active");
     renderChatList();
   });
+});
+
+let sentTimes = {};
+let latencies = [];
+
+document.getElementById("test-button").addEventListener("click", function () {
+  const n = Number(document.getElementById("test-count").value);
+  sentTimes = {};
+  latencies = [];
+  for (let i = 1; i <= n; i++) {
+    const id = myName + "-test-" + i + "-" + Date.now();
+    sentTimes[id] = performance.now();
+    const text = "test " + i;
+    sendToServer({
+      type: "msg",
+      id: id,
+      sender: myName,
+      receiver: currentContact,
+      timestamp: Date.now(),
+      body: cryptoKey ? cryptoModule.encrypt(cryptoKey, text) : text,
+    });
+  }
 });

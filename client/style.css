@@ -468,3 +468,33 @@ textarea {
 .bubble {
   white-space: pre-wrap;
 }
+
+#test-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+#test-count {
+  width: 70px;
+  margin-bottom: 0;
+  padding: 6px;
+}
+
+#test-button {
+  width: auto;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+#test-tools-box {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+#test-tools-box summary {
+  cursor: pointer;
+}
