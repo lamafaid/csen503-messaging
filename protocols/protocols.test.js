@@ -94,3 +94,23 @@ test("listUsers includes registered user", async() => {
     const names = listUsers();
     assert.ok(names.includes("user_d"));
 })
+
+const tricky = [
+  "مرحبا",
+  'say "hi"',
+  "{braces}",
+  "a|b|c",
+  "back\\slash",
+  "literal \\n and \\t",
+  "line1\nline2",
+];
+
+test("special characters survive both protocols", () => {
+    for(const body of tricky){
+        const m = createMessage({ type: "msg", id: "1", sender: "lama", receiver: "jana", body });
+        const r1 = p1.decode(p1.encode(m));
+        const r2 = p2.decode(p2.encode(m));
+        assert.strictEqual(r1.message.body, body);
+        assert.strictEqual(r2.message.body, body);
+    }
+})
