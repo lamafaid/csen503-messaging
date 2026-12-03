@@ -1,4 +1,4 @@
-const { WebSocketServer } = require("ws");
+const { WebSocketServer, WebSocket } = require("ws");
 
 const server = new WebSocketServer({ port: 8080 });
 
@@ -7,7 +7,11 @@ server.on("connection", function (socket) {
 
   socket.on("message", function (data) {
     console.log("Received:", data.toString());
-    socket.send(data.toString());
+    server.clients.forEach(function (client) {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(data.toString());
+      }
+    });
   });
 
   socket.on("close", function () {

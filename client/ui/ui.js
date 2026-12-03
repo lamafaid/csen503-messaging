@@ -77,6 +77,15 @@ function renderMessages() {
       bubble.classList.add("pop");
     }
     bubble.textContent = message.text;
+        const inGroup = contacts.some(function (c) {
+      return c.isGroup && c.name === currentContact;
+    });
+       if (!message.mine && inGroup) {
+      const who = document.createElement("div");
+      who.className = "sender-name";
+      who.textContent = message.sender;
+      messages.appendChild(who);
+    }
     messages.appendChild(bubble);
 
     if (message.mine) {
@@ -94,6 +103,15 @@ function renderMessages() {
 function openChat(contactName) {
   currentContact = contactName;
   chatTitle.textContent = contactName;
+
+  const contact = contacts.find(function (c) { return c.name === contactName; });
+  const subtitle = document.getElementById("chat-subtitle");
+  if (contact && contact.isGroup && contact.members) {
+    subtitle.textContent = contact.members.concat("You").join(", ");
+  } else {
+    subtitle.textContent = "";
+  }
+
   chatAvatar.textContent = contactName[0];
   renderMessages();
   chatListScreen.classList.add("hidden");
@@ -108,18 +126,18 @@ function setTyping(on) {
 function handleIncoming(msg) {
   if (msg.sender === myName) {
     if (sentTimes[msg.id] !== undefined) {
-  latencies.push(performance.now() - sentTimes[msg.id]);
-  delete sentTimes[msg.id];
-  const avg = latencies.reduce(function (a, b) { return a + b; }, 0) / latencies.length;
-  document.getElementById("test-result").textContent =
-    latencies.length + " done, avg " + avg.toFixed(1) + " ms";
-}
+      latencies.push(performance.now() - sentTimes[msg.id]);
+      delete sentTimes[msg.id];
+      const avg = latencies.reduce(function (a, b) { return a + b; }, 0) / latencies.length;
+      document.getElementById("test-result").textContent =
+        latencies.length + " done, avg " + avg.toFixed(1) + " ms";
+    }
     const pos = outbox.findIndex(function (m) {
-  return m.id === msg.id;
-});
-if (pos !== -1) {
-  outbox.splice(pos, 1);
-}
+      return m.id === msg.id;
+    });
+    if (pos !== -1) {
+      outbox.splice(pos, 1);
+    }
     const log = chatLogs[msg.receiver] || [];
     const found = log.find(function (m) {
       return m.id === msg.id;
@@ -133,21 +151,26 @@ if (pos !== -1) {
     return;
   }
 
-  if (!chatLogs[msg.sender]) {
-    chatLogs[msg.sender] = [];
+  const group = contacts.find(function (c) {
+    return c.isGroup && c.name === msg.receiver;
+  });
+  const key = group ? msg.receiver : msg.sender;
+
+  if (!chatLogs[key]) {
+    chatLogs[key] = [];
   }
-  const already = chatLogs[msg.sender].some(function (m) {
+  const already = chatLogs[key].some(function (m) {
     return m.id === msg.id;
   });
   if (already) {
     return;
   }
   let text = msg.body;
-if (cryptoKey) {
-  text = cryptoModule.decrypt(cryptoKey, msg.body) || "[could not decrypt]";
-}
-chatLogs[msg.sender].push({ id: msg.id, text: text, mine: false });
-  if (msg.sender === currentContact) {
+  if (cryptoKey) {
+    text = cryptoModule.decrypt(cryptoKey, msg.body) || "[could not decrypt]";
+  }
+  chatLogs[key].push({ id: msg.id, text: text, mine: false, sender: msg.sender });
+  if (key === currentContact) {
     renderMessages();
   }
 }
@@ -255,8 +278,25 @@ document.getElementById("test-button").addEventListener("click", function () {
 });
 
 const newGroupScreen = document.getElementById("new-group-screen");
+const memberPicker = document.getElementById("member-picker");
+
+function buildMemberPicker() {
+  memberPicker.innerHTML = "";
+  contacts
+    .filter(function (c) { return !c.isGroup && c.name !== myName; })
+    .forEach(function (c) {
+      const chip = document.createElement("button");
+      chip.className = "member-chip";
+      chip.textContent = c.name;
+      chip.addEventListener("click", function () {
+        chip.classList.toggle("selected");
+      });
+      memberPicker.appendChild(chip);
+    });
+}
 
 document.getElementById("new-group-button").addEventListener("click", function () {
+  buildMemberPicker();
   chatListScreen.classList.add("hidden");
   newGroupScreen.classList.remove("hidden");
 });
@@ -268,22 +308,20 @@ document.getElementById("cancel-group-button").addEventListener("click", functio
 
 document.getElementById("create-group-button").addEventListener("click", function () {
   const groupName = document.getElementById("group-name-input").value.trim();
-  const membersText = document.getElementById("group-members-input").value;
+  const members = Array.from(memberPicker.querySelectorAll(".member-chip.selected"))
+    .map(function (el) { return el.textContent; });
 
   if (groupName === "") {
     alert("Please enter a group name");
     return;
   }
-
-  const members = membersText
-    .split(",")
-    .map(function (m) { return m.trim(); })
-    .filter(function (m) { return m !== ""; });
+  if (members.length === 0) {
+    alert("Pick at least one member");
+    return;
+  }
 
   contacts.push({ name: groupName, isGroup: true, members: members });
-
   document.getElementById("group-name-input").value = "";
-  document.getElementById("group-members-input").value = "";
   newGroupScreen.classList.add("hidden");
   chatListScreen.classList.remove("hidden");
   renderChatList();
