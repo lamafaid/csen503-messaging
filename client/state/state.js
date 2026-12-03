@@ -14,3 +14,4 @@ let myName = "";
 const outbox = [];
 let cryptoKey = null;
 const unread = {};
+let authToken = "";

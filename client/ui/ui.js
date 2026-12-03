@@ -243,14 +243,36 @@ function handleIncoming(msg) {
   }
 }
 
-button.addEventListener("click", function () {
-  const name = nameInput.value;
+function showLoginError(text) {
+  document.getElementById("login-error").textContent = text;
+}
 
-  if (name === "") {
-    alert("Please enter your name");
+async function startSession(isRegister) {
+  const name = nameInput.value.trim();
+  const password = document.getElementById("password-input").value;
+
+  if (name === "" || password === "") {
+    showLoginError("Please enter a username and password");
     return;
   }
+  showLoginError("");
+
+  if (isRegister) {
+    const reg = await authRequest("/api/register", name, password);
+    if (reg.error) {
+      showLoginError(reg.error);
+      return;
+    }
+  }
+
+  const result = await authRequest("/api/login", name, password);
+  if (result.error) {
+    showLoginError(result.error);
+    return;
+  }
+
   myName = name;
+  authToken = result.token;
   const pass = document.getElementById("passphrase-input").value;
   cryptoKey = pass ? cryptoModule.deriveKey(pass) : null;
   document.getElementById("encryption-chip").textContent = cryptoKey ? "Encrypted" : "Not encrypted";
@@ -259,12 +281,14 @@ button.addEventListener("click", function () {
   renderChatList();
   loginScreen.classList.add("hidden");
   chatListScreen.classList.remove("hidden");
+}
+
+button.addEventListener("click", function () {
+  startSession(false);
 });
 
-backButton.addEventListener("click", function () {
-  renderChatList();
-  chatScreen.classList.add("hidden");
-  chatListScreen.classList.remove("hidden");
+document.getElementById("register-button").addEventListener("click", function () {
+  startSession(true);
 });
 
 sendButton.addEventListener("click", function () {
@@ -298,6 +322,9 @@ document.querySelectorAll(".protocol").forEach(function (btn) {
       b.classList.remove("active");
     });
     btn.classList.add("active");
+        if (socket) {
+      socket.close();
+    }
   });
 });
 
@@ -408,4 +435,12 @@ function fitChatToScreen() {
 if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", fitChatToScreen);
   window.visualViewport.addEventListener("scroll", fitChatToScreen);
+}
+
+function backToLogin() {
+  chatScreen.classList.add("hidden");
+  chatListScreen.classList.add("hidden");
+  newGroupScreen.classList.add("hidden");
+  loginScreen.classList.remove("hidden");
+  showLoginError("Please log in again");
 }
