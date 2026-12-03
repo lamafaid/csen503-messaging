@@ -12,6 +12,11 @@ const messageInput = document.getElementById("message-input");
 const sendButton = document.getElementById("send-button");
 const chatAvatar = document.getElementById("chat-avatar");
 const typingIndicator = document.getElementById("typing-indicator");
+const newGroupScreen = document.getElementById("new-group-screen");
+const memberPicker = document.getElementById("member-picker");
+
+let sentTimes = {};
+let latencies = [];
 
 function renderChatList() {
   chatList.innerHTML = "";
@@ -41,17 +46,29 @@ function renderChatList() {
     info.appendChild(preview);
     li.appendChild(info);
 
-    const badge = document.createElement("span");
-    badge.className = "badge";
-    badge.textContent = "2";
+    const log = chatLogs[contactName] || [];
+    const last = log[log.length - 1];
 
     const meta = document.createElement("div");
     meta.className = "meta";
-    const time = document.createElement("div");
-    time.className = "time";
-    time.textContent = "2 min";
-    meta.appendChild(time);
-    meta.appendChild(badge);
+
+    if (last) {
+      const time = document.createElement("div");
+      time.className = "time";
+      time.textContent = new Date(last.time).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      meta.appendChild(time);
+    }
+
+    if (unread[contactName] > 0) {
+      const badge = document.createElement("span");
+      badge.className = "badge";
+      badge.textContent = unread[contactName];
+      meta.appendChild(badge);
+    }
+
     li.appendChild(meta);
 
     const avatar = document.createElement("div");
@@ -70,6 +87,10 @@ function renderMessages() {
   messages.innerHTML = "";
 
   const log = chatLogs[currentContact] || [];
+  const inGroup = contacts.some(function (c) {
+    return c.isGroup && c.name === currentContact;
+  });
+
   log.forEach(function (message, index) {
     const bubble = document.createElement("div");
     bubble.className = message.mine ? "bubble sent" : "bubble received";
@@ -77,10 +98,8 @@ function renderMessages() {
       bubble.classList.add("pop");
     }
     bubble.textContent = message.text;
-        const inGroup = contacts.some(function (c) {
-      return c.isGroup && c.name === currentContact;
-    });
-       if (!message.mine && inGroup) {
+
+    if (!message.mine && inGroup) {
       const who = document.createElement("div");
       who.className = "sender-name";
       who.textContent = message.sender;
@@ -102,6 +121,7 @@ function renderMessages() {
 
 function openChat(contactName) {
   currentContact = contactName;
+  unread[contactName] = 0;
   chatTitle.textContent = contactName;
 
   const contact = contacts.find(function (c) { return c.name === contactName; });
@@ -169,9 +189,13 @@ function handleIncoming(msg) {
   if (cryptoKey) {
     text = cryptoModule.decrypt(cryptoKey, msg.body) || "[could not decrypt]";
   }
-  chatLogs[key].push({ id: msg.id, text: text, mine: false, sender: msg.sender });
-  if (key === currentContact) {
+  chatLogs[key].push({ id: msg.id, text: text, mine: false, sender: msg.sender, time: Date.now() });
+
+  if (key === currentContact && !chatScreen.classList.contains("hidden")) {
     renderMessages();
+  } else {
+    unread[key] = (unread[key] || 0) + 1;
+    renderChatList();
   }
 }
 
@@ -194,6 +218,7 @@ button.addEventListener("click", function () {
 });
 
 backButton.addEventListener("click", function () {
+  renderChatList();
   chatScreen.classList.add("hidden");
   chatListScreen.classList.remove("hidden");
 });
@@ -208,7 +233,7 @@ sendButton.addEventListener("click", function () {
     chatLogs[currentContact] = [];
   }
   const id = myName + "-" + Date.now();
-  chatLogs[currentContact].push({ id: id, text: text, status: "sending", mine: true });
+  chatLogs[currentContact].push({ id: id, text: text, status: "sending", mine: true, time: Date.now() });
   sendToServer({
     type: "msg",
     id: id,
@@ -255,9 +280,6 @@ document.querySelectorAll(".tab").forEach(function (tab) {
   });
 });
 
-let sentTimes = {};
-let latencies = [];
-
 document.getElementById("test-button").addEventListener("click", function () {
   const n = Number(document.getElementById("test-count").value);
   sentTimes = {};
@@ -276,9 +298,6 @@ document.getElementById("test-button").addEventListener("click", function () {
     });
   }
 });
-
-const newGroupScreen = document.getElementById("new-group-screen");
-const memberPicker = document.getElementById("member-picker");
 
 function buildMemberPicker() {
   memberPicker.innerHTML = "";

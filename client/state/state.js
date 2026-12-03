@@ -13,3 +13,4 @@ let searchText = "";
 let myName = "";
 const outbox = [];
 let cryptoKey = null;
+const unread = {};
