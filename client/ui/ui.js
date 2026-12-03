@@ -258,7 +258,8 @@ document.querySelectorAll(".protocol").forEach(function (btn) {
 });
 
 messageInput.addEventListener("keydown", function (event) {
-  if (event.key === "Enter" && !event.shiftKey) {
+  const isPhone = window.matchMedia("(pointer: coarse)").matches;
+  if (event.key === "Enter" && !event.shiftKey && !isPhone) {
     event.preventDefault();
     sendButton.click();
   }
@@ -345,3 +346,22 @@ document.getElementById("create-group-button").addEventListener("click", functio
   chatListScreen.classList.remove("hidden");
   renderChatList();
 });
+
+function fitChatToScreen() {
+  const vv = window.visualViewport;
+  const keyboardOpen = vv.height < window.innerHeight * 0.75;
+  document.body.classList.toggle("typing", keyboardOpen);
+  if (keyboardOpen) {
+    chatScreen.style.top = vv.offsetTop + "px";
+    chatScreen.style.height = vv.height + "px";
+    messages.scrollTop = messages.scrollHeight;
+  } else {
+    chatScreen.style.top = "";
+    chatScreen.style.height = "";
+  }
+}
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", fitChatToScreen);
+  window.visualViewport.addEventListener("scroll", fitChatToScreen);
+}

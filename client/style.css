@@ -25,7 +25,8 @@ body {
   align-items: center;
   margin: 0;
   padding: 24px 16px;
-  min-height: 100vh;
+    min-height: 100vh;
+  min-height: 100dvh;
 }
 
 #login-screen,
@@ -430,4 +431,27 @@ li:active { transform: scale(0.99); }
   width: auto;
   padding: 13px 22px;
   border-radius: 999px;
+}
+
+body.typing {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+body.typing #connection-status,
+body.typing #protocol-switch,
+body.typing #test-tools-box {
+  display: none;
+body.typing #chat-screen {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  padding: 8px 0;
+}
+  
+}
+
+body:has(#chat-screen:not(.hidden)) {
+  overflow: hidden;
 }
