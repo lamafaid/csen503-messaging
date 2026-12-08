@@ -43,7 +43,7 @@ const rooms = new Map();
 // Messages waiting for offline users: username -> [{ seq, message }].   [checklist 4]
 const offlineQueue = new Map();
 // Login token -> username. A WebSocket is only accepted with a valid token.
-const tokens = new Map();
+export const tokens = new Map(); // exported so /api/history can check the login token
 // Message ids already accepted. Used to ignore re-sent messages.        [checklist 3]
 const seenIds = new Set();
 // Server-wide sequence number. It gives every delivery an order.        [checklist 3]
@@ -151,6 +151,7 @@ function handleMessage(username, proto, raw) {
   // Join a room. Needs "join" in TYPES in protocols/message.js.          [checklist 6]
   if (message.type === 'join') {
     joinRoom(username, message.receiver);
+    events.emit('join', username, message.receiver); // Student 4 stores group membership
     sendRaw(username, makeMessage('ack', username, '', message.id));
     return;
   }
@@ -182,7 +183,7 @@ function handleMessage(username, proto, raw) {
   seenIds.add(message.id);
   stats.messages++;
   sendRaw(username, makeMessage('ack', username, '', message.id));
-  events.emit('message', message);
+  events.emit('message', { ...message, isGroup: !!room }); // Student 4 stores it (isGroup tells db 1-to-1 from group)
 
   if (room) sendToRoom(message); // group message goes to all members   [checklist 6]
   else sendToUser(message);      // direct message goes to one user      [checklist 2]
@@ -194,7 +195,7 @@ function handleMessage(username, proto, raw) {
 // Register and login use Student 2's bcrypt code. Login returns a token,
 // which the client must present when opening the WebSocket.
 // ---------------------------------------------------------------------
-const app = express();
+export const app = express(); // exported so Student 4 can add /stats and /api/history
 app.use(express.json());
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -298,7 +299,7 @@ setInterval(() => {
     socket.isAlive = false;
     socket.ping();
   }
-}, 15000);
+}, 4000); // ping every 4 s: a dead phone is dropped within ~8 s (rubric wants ~10 s)
 
 // ---------------------------------------------------------------------
 // START  [checklist 1]
