@@ -222,7 +222,7 @@ function handleIncoming(msg) {
     }
     return;
   }
-
+    sendAck(msg);
   let group = contacts.find(function (c) {
     return c.isGroup && c.name === msg.receiver;
   });
@@ -538,3 +538,16 @@ function updateSubtitle() {
     subtitle.textContent = "";
   }
 }
+
+document.getElementById("new-chat-button").addEventListener("click", function () {
+  const input = document.getElementById("new-chat-input");
+  const name = input.value.trim();
+  if (name === "" || name === myName) {
+    return;
+  }
+  if (!contacts.some(function (c) { return c.name === name; })) {
+    contacts.push({ name: name, isGroup: false });
+  }
+  input.value = "";
+  openChat(name);
+});

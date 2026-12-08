@@ -90,3 +90,16 @@ async function authRequest(path, username, password) {
     return { error: "Cannot reach the server" };
   }
 }
+
+function sendAck(msg) {
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(wire({
+      type: "ack",
+      id: msg.id,
+      sender: myName,
+      receiver: "server",
+      timestamp: Date.now(),
+      body: "",
+    }));
+  }
+}
