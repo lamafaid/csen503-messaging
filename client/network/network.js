@@ -29,6 +29,7 @@ function connect() {
     retryDelay = 1000;
     setStatus(true, "Connected");
     flushOutbox();
+    loadHistory();
         contacts.forEach(function (c) {
       if (c.isGroup) {
         joinGroup(c.name);

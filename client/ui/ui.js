@@ -551,3 +551,38 @@ document.getElementById("new-chat-button").addEventListener("click", function ()
   input.value = "";
   openChat(name);
 });
+
+async function loadHistory() {
+  try {
+    const res = await fetch(
+      apiBase() + "/api/history?user=" + encodeURIComponent(myName) +
+      "&token=" + encodeURIComponent(authToken)
+    );
+    if (!res.ok) {
+      return;
+    }
+    const data = await res.json();
+    (data.messages || []).forEach(function (m) {
+      const mine = m.sender === myName;
+      const key = (mine || m.isGroup) ? m.receiver : m.sender;
+      if (!chatLogs[key]) {
+        chatLogs[key] = [];
+      }
+      if (chatLogs[key].some(function (x) { return x.id === m.id; })) {
+        return;
+      }
+      let text = m.body;
+      if (cryptoKey) {
+        text = cryptoModule.decrypt(cryptoKey, m.body) || "[could not decrypt]";
+      }
+      chatLogs[key].push({ id: m.id, text: text, mine: mine, sender: m.sender, time: m.timestamp, status: "delivered" });
+      if (!contacts.some(function (c) { return c.name === key; })) {
+        contacts.push({ name: key, isGroup: !!m.isGroup, members: [] });
+      }
+    });
+    renderChatList();
+    renderMessages();
+  } catch (e) {
+    console.log("No history yet");
+  }
+}
