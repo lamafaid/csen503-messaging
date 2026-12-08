@@ -427,7 +427,7 @@ document.getElementById("create-group-button").addEventListener("click", functio
   }
 
   contacts.push({ name: groupName, isGroup: true, members: members });
-    joinGroup(groupName);
+    joinGroup(groupName, members);
   document.getElementById("group-name-input").value = "";
   newGroupScreen.classList.add("hidden");
   chatListScreen.classList.remove("hidden");
@@ -516,14 +516,14 @@ backButton.addEventListener("click", function () {
   chatListScreen.classList.remove("hidden");
 });
 
-function joinGroup(name) {
+function joinGroup(name, members) {
   sendToServer({
     type: "join",
     id: myName + "-join-" + name + "-" + Date.now(),
     sender: myName,
     receiver: name,
     timestamp: Date.now(),
-    body: "",
+    body: (members || []).join(","),
   });
 }
 

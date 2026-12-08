@@ -142,6 +142,11 @@ wss.on("connection", function (socket, req) {
     if (m.type === "join") {
       if (!rooms.has(m.receiver)) rooms.set(m.receiver, new Set());
       rooms.get(m.receiver).add(username);
+      const names = (m.body || "").split(",").filter(function (n) { return n; });
+      names.forEach(function (n) {
+        if (users.has(n)) rooms.get(m.receiver).add(n);
+      });
+      console.log("join", username, "->", m.receiver, "members:", names.join(","));
       sendTo(username, makeMsg("ack", username, "", m.id));
       return;
     }
