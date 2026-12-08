@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { getUser as dbGetUser, createUser } from "../server/db.js";
+import { getUser as dbGetUser, createUser, db } from "../server/db.js";
 
 export async function hashPassword(password) {
     return bcrypt.hash(password, 10);
@@ -26,7 +26,7 @@ export function saveUser(username, hash){
 }
 
 export function listUsers(){
-    return [...users.keys()];
+        return db.prepare("SELECT username FROM users ORDER BY username").all().map(r => r.username);
 }
 
 export async function register(username, password) {

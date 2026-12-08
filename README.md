@@ -92,10 +92,12 @@ A real-time client-server messaging system. One laptop runs the server, and each
 - `login(username, password)` returns `{ ok: true }` or `{ error }`
   - A wrong username and a wrong password give the same error, so an attacker cannot find out which usernames exist
 - `listUsers()` returns the registered usernames (never the hashes), for the contact list
-- Storage: currently an in-memory `Map` behind `getUser()` and `saveUser()`
-  - Moving to SQLite changes only those two functions; `register`, `login` and their tests stay the same
+- Storage: users are stored in SQLite (`server/db.js`, Student 4), behind `getUser()` and `saveUser()`
+  - `register`, `login` and their tests did not change; `username` is the table's primary key, so duplicates are impossible
+  - `listUsers()` reads the usernames from the database (never the hashes)
+  - `node --test` uses an in-memory database, so tests never touch real data
 - Every function returns an error object instead of throwing, so bad input cannot crash the server
-- Known limits: users, tokens and the offline queue are in memory until the SQLite swap, so a restart clears them
+- Known limits: usernames and password hashes survive a restart, but login tokens are issued by the server (see Student 1's section), so check there whether a restart logs everyone out
 
 ## Running Encryption in the Phone Browser (Student 2)
 
