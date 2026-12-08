@@ -5,7 +5,7 @@ A real-time client-server messaging system. One laptop runs the server, and each
 ## How to Run
 
 - Install Node.js (LTS), then run `npm install` in the repo root
-- Start the server: `node server/server.js`
+- Start the server: `node server/start.js`
 - The server prints its address (`http://<ip>:8080`); open it on each phone connected to the same Wi-Fi
 - Run the unit tests: `node --test`
 
@@ -97,7 +97,7 @@ A real-time client-server messaging system. One laptop runs the server, and each
   - `listUsers()` reads the usernames from the database (never the hashes)
   - `node --test` uses an in-memory database, so tests never touch real data
 - Every function returns an error object instead of throwing, so bad input cannot crash the server
-- Known limits: usernames and password hashes survive a restart, but login tokens are issued by the server (see Student 1's section), so check there whether a restart logs everyone out
+- Known limits: usernames and password hashes survive a restart, but login tokens are kept in memory by the server, so after a restart users have to log in again
 
 ## Running Encryption in the Phone Browser (Student 2)
 
