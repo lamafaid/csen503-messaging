@@ -45,7 +45,7 @@ const rooms = new Map();
 // was already dead (airplane mode) before the heartbeat noticed.
 const unacked = new Map();
 // Login token -> username. A WebSocket is only accepted with a valid token.
-const tokens = new Map();
+export const tokens = new Map(); // exported so /api/history can check the login token
 // Message ids already accepted. Used to ignore re-sent messages.        [checklist 3]
 const seenIds = new Set();
 // Server-wide sequence number. It gives every delivery an order.        [checklist 3]
@@ -206,7 +206,7 @@ function handleMessage(username, proto, raw) {
   // Log what the server actually sees. With encryption on, body is only ciphertext (hex).
   console.log(`msg ${message.sender} -> ${message.receiver}: ${message.body}`);
   sendRaw(username, makeMessage('ack', username, '', message.id));
-  events.emit('message', message);
+  events.emit('message', { ...message, isGroup: !!room }); // Student 4 stores it (isGroup tells db 1-to-1 from group)
 
   if (room) sendToRoom(message); // group message goes to all members   [checklist 6]
   else sendToUser(message);      // direct message goes to one user      [checklist 2]
@@ -218,7 +218,7 @@ function handleMessage(username, proto, raw) {
 // Register and login use Student 2's bcrypt code. Login returns a token,
 // which the client must present when opening the WebSocket.
 // ---------------------------------------------------------------------
-const app = express();
+export const app = express(); // exported so Student 4 can add /stats and /api/history
 app.use(express.json());
 
 const here = path.dirname(fileURLToPath(import.meta.url));
