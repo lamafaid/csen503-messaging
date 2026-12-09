@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My Chat</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  </head>
+  <body>
+    <div id="connection-status" class="chip">Offline</div>
+
+    <div id="login-screen">
+      <h1>Login</h1>
+            <input id="name-input" type="text" placeholder="Username">
+      <input id="password-input" type="password" placeholder="Password">
+      <input id="passphrase-input" type="password" placeholder="Encryption passphrase (optional)">
+      <div id="login-error"></div>
+      <button id="join-button">Log in</button>
+      <button id="register-button">Register</button>
+    </div>
+
+    <div id="chat-list-screen" class="hidden">
+      <div id="list-header">
+        <h1 id="welcome-text">Your chats</h1>
+        <button id="new-group-button">New group</button>
+      </div>
+      <input id="search-input" type="text" placeholder="Search chats">
+            <div id="new-chat-row">
+        <input id="new-chat-input" type="text" placeholder="Message someone new (username)">
+        <button id="new-chat-button">Chat</button>
+      </div>
+      <div id="tabs">
+        <button class="tab active">All</button>
+        <button class="tab">Direct</button>
+        <button class="tab">Groups</button>
+      </div>
+      <ul id="chat-list"></ul>
+    </div>
+
+        <div id="new-group-screen" class="hidden">
+      <h2>New group</h2>
+      <input id="group-name-input" type="text" placeholder="Group name">
+      <div class="section-label">Add members</div>
+      <div id="member-picker"></div>
+      <button id="create-group-button">Create group</button>
+      <button id="cancel-group-button">Cancel</button>
+    </div>
+  
+
+    <div id="chat-screen" class="hidden">
+      <div id="chat-header">
+        <button id="back-button">Back</button>
+        <div id="chat-avatar"></div>
+                <div id="chat-title-box">
+          <h2 id="chat-title"></h2>
+          <div id="chat-subtitle"></div>
+        </div>
+        <span id="encryption-chip" class="chip">Encrypted</span>
+      </div>
+      <div id="protocol-switch">
+        <button class="protocol active" data-protocol="1">Protocol 1</button>
+        <button class="protocol" data-protocol="2">Protocol 2</button>
+      </div>
+      <details id="test-tools-box">
+        <summary>Test tools</summary>
+        <div id="test-tools">
+          <input id="test-count" type="number" value="10" min="1">
+          <button id="test-button">Send N test messages</button>
+          <span id="test-result"></span>
+        </div>
+      </details>
+      <div id="messages"></div>
+      <div id="typing-indicator" class="hidden"><span></span><span></span><span></span></div>
+      <div id="chat-input-bar">
+        <textarea id="message-input" rows="1" placeholder="Type a message"></textarea>
+        <button id="send-button">Send</button>
+      </div>
+    </div>
+
+    <script src="state/state.js"></script>
+    <script src="network/network.js"></script>
+    <script src="ui/ui.js"></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "@noble/hashes/": "/node_modules/@noble/hashes/",
+          "@noble/ciphers/": "/node_modules/@noble/ciphers/"
+        }
+      }
+    </script>
+    <script type="module">
+      import * as p1 from "../protocols/protocol1.js";
+      import * as p2 from "../protocols/protocol2.js";
+      import * as c from "../protocols/crypto.js";
+      window.protocolModules = { 1: p1, 2: p2 };
+      window.cryptoModule = c;
+    </script>
+  </body>
+</html>
