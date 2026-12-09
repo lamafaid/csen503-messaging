@@ -98,7 +98,7 @@ Code: `server/server.js` (Express + `ws`). Run with `node server/server.js`.
 - [x] Server prints its address at startup (`http://<ip>:8080`), and the phones open that address
 - [x] Firewall rule: inbound TCP 8080, all network profiles
   - `New-NetFirewallRule -DisplayName "CSEN503 Messaging" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Any` (Administrator PowerShell, once)
-- [x] Serves the client page (`client/`) over plain HTTP
+- [x] Serves the client page (`client/`) over plain HTTP, plus `/protocols/` and `/node_modules/@noble/`, which the page imports in the browser (only `@noble` is exposed from `node_modules`)
 - [ ] Fixed IP on the demo network: waiting for the TA's answer. Nothing in the code depends on a specific IP, so the server works on any network
 
 **Clients and routing**
@@ -117,19 +117,23 @@ Code: `server/server.js` (Express + `ws`). Run with `node server/server.js`.
 - [~] Sequence number: kept on the server only, to order the offline queue. The shared message format has no `seq` field
 
 **Offline users**
-- [x] Messages for offline users are queued
-- [x] The queue is delivered, oldest first, when the user reconnects
-- [x] If the socket dies during delivery, the unsent messages stay queued
+- [x] Every message stays queued for its receiver until the receiver acks it (the client acks every message it receives)
+  - Why: a phone in airplane mode still looks connected for a few seconds, so a send can "succeed" and never arrive. Only the receiver's ack proves delivery
+- [x] On reconnect, everything not acked is re-sent, oldest first (by sequence number)
+- [x] A message that arrived but whose ack was lost is re-sent too; the client ignores ids it already shows, so it is not shown twice
 - [ ] The queue is in memory, so a server restart clears it
 
 **Crash handling**
 - [x] A closed or crashed socket removes only that client
 - [x] A reconnect replaces the old socket and is not removed by the old socket's close event
 - [x] Errors are caught per message, so one bad message cannot stop the server
-- [x] Heartbeat: ping every 15 s, and terminate clients that did not answer, to clear phones that left the Wi-Fi silently
+- [x] Heartbeat: ping every 4 s, and terminate clients that did not answer, to clear phones that left the Wi-Fi silently. The active-connection count drops within ~8 s (rubric: ~10 s)
 
 **Rooms (group chat)**
 - [x] `join` message type (`receiver` = group name), added to `TYPES` in `protocols/message.js`
+- [x] The creator lists the other members in `body` (`"sara,omar"`); registered ones are added too, so they get messages without joining themselves
+- [x] A group cannot take the name of a user (otherwise messages to that user would go to the group)
+- [x] Each member added emits a `join` event, so Student 4 can store membership
 - [x] A group message goes to every member except the sender
 - [x] Offline members get group messages through the same queue
 - [x] A client that has not joined cannot post to the group
@@ -158,8 +162,16 @@ Code: `server/server.js` (Express + `ws`). Run with `node server/server.js`.
   - bad token rejected
   - Protocol 2 message routed and acked
   - one client dying does not affect the others
+- [x] End-to-end checks with all branches merged (client + database), all passing:
+  - the page loads both protocols and the encryption library in the browser
+  - group created with members reaches them; non-members get nothing
+  - Arabic, quotes, braces, `|`, `\`, literal `\n`/`\t` and newlines arrive unchanged
+  - silent dead socket (airplane mode) is dropped in under 10 s
+  - messages sent while the receiver was in airplane mode arrive on reconnect, once each, in order
+  - two phones sending at the same moment: both arrive
+- [x] The server logs every accepted message body, so the TA can see that it only holds ciphertext
 - [ ] Not yet tested with the real client on phones over Wi-Fi
 
 ### Known limits
 - Users, tokens, the offline queue and room membership are in memory (a server restart clears them)
-- A message written to a socket that dies at that exact moment is not re-sent
+- A client that never acks would get its unacked messages again on every reconnect (our client always acks)
