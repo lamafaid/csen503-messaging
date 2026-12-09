@@ -4,7 +4,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';   // built into Node 22+/24: nothing to install
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // Under `node --test` we use a throw-away in-memory database so tests never touch real data.
@@ -12,9 +12,9 @@ const DB_PATH = process.env.DB_PATH ||
   (process.env.NODE_TEST_CONTEXT ? ':memory:' : path.join(here, '..', 'data', 'chat.db'));
 if (DB_PATH !== ':memory:') fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
-export const db = new Database(DB_PATH);
-db.pragma('journal_mode = WAL');   // readers don't block the writer
-db.pragma('synchronous = FULL');   // a saved message survives a server restart/crash
+export const db = new DatabaseSync(DB_PATH);
+db.exec('PRAGMA journal_mode = WAL');   // readers don't block the writer
+db.exec('PRAGMA synchronous = FULL');   // a saved message survives a server restart/crash
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (
@@ -66,7 +66,7 @@ const toMsg = (r) => ({ cursor: r.cursor, id: r.id, sender: r.sender, receiver: 
 // ---- users (used by auth/auth.js) ----
 export function createUser(username, passwordHash) {
   try { q.addUser.run(username, passwordHash, Date.now()); return true; }
-  catch (e) { if (String(e.code).startsWith('SQLITE_CONSTRAINT')) return false; throw e; } // name taken
+  catch (e) { if (/constraint/i.test(String(e.message))) return false; throw e; } // name taken
 }
 export const getUser = (username) => q.getUser.get(username) || null;
 
@@ -77,7 +77,7 @@ export function saveMessage(m) {
     id: String(m.id), sender: m.sender, receiver: m.receiver,
     is_group: m.isGroup ? 1 : 0, ts: m.timestamp ?? Date.now(), body: m.body,
   });
-  return info.changes === 1;
+  return Number(info.changes) === 1;
 }
 export const messageExists = (id) => !!db.prepare('SELECT 1 FROM messages WHERE id = ?').get(String(id));
 
@@ -87,7 +87,11 @@ export const getGroupHistory = (groupId, limit = 200) => q.group.all(groupId, li
 export const getHistoryForUser = (user, afterCursor = 0) => q.forUser.all({ u: user, after: afterCursor }).map(toMsg);
 
 // ---- groups ----
-export const addGroupMember = (groupId, user) => q.addMember.run(groupId, user).changes === 1;
+export const addGroupMember = (groupId, user) => Number(q.addMember.run(groupId, user).changes) === 1;
 export const getGroupMembers = (groupId) => q.members.all(groupId).map((r) => r.username);
 export const getUserGroups = (user) => q.groupsOf.all(user).map((r) => r.group_id);
 export const getAllMemberships = () => q.allMembers.all();
+
+// ---- users list (for the chat's user list) ----
+const listUsersStmt = db.prepare('SELECT username FROM users ORDER BY username');
+export const listUsers = () => listUsersStmt.all().map((r) => r.username);
