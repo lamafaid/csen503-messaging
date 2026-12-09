@@ -40,10 +40,12 @@ const PROTOCOLS = { json, text }; // server picks the protocol per client, no ot
 const clients = new Map();
 // Room name -> set of member usernames.                                 [checklist 6]
 const rooms = new Map();
-// Messages waiting for offline users: username -> [{ seq, message }].   [checklist 4]
-const offlineQueue = new Map();
+// Messages the receiver has not acked yet: username -> Map(id -> { seq, message }).  [checklist 4]
+// This is the offline queue, and it also covers messages written into a socket that
+// was already dead (airplane mode) before the heartbeat noticed.
+const unacked = new Map();
 // Login token -> username. A WebSocket is only accepted with a valid token.
-const tokens = new Map();
+export const tokens = new Map(); // exported so /api/history can check the login token
 // Message ids already accepted. Used to ignore re-sent messages.        [checklist 3]
 const seenIds = new Set();
 // Server-wide sequence number. It gives every delivery an order.        [checklist 3]
@@ -81,29 +83,32 @@ function sendRaw(user, message) {
 // ---------------------------------------------------------------------
 // 4. OFFLINE QUEUE  [checklist 4]
 // ---------------------------------------------------------------------
-// Offline queue, part 1: deliver now if the user is online, otherwise store the
-// message with a sequence number until they reconnect.
+// Offline queue, part 1: every message is stored with a sequence number until the
+// receiver acks it, and sent now if the receiver is online.
+// Why not drop it after sending? A phone in airplane mode keeps its socket "open" on
+// the server for a few seconds, so a send can succeed and still never arrive.
+// Only the receiver's ack proves it arrived.
 function deliver(user, message) {
   const seq = ++seqCounter;
-  if (!sendRaw(user, message)) {
-    if (!offlineQueue.has(user)) offlineQueue.set(user, []);
-    offlineQueue.get(user).push({ seq, message });
-  }
+  if (!unacked.has(user)) unacked.set(user, new Map());
+  unacked.get(user).set(message.id, { seq, message });
+  sendRaw(user, message); // if the user is offline, it simply waits in unacked
 }
 
-// Offline queue, part 2: called when a user reconnects.
-// Sends everything they missed, oldest first (ordered by seq).
-// If the socket dies halfway, the unsent rest goes back in the queue, so nothing is lost.
+// Offline queue, part 2: the receiver acked this message, so it is delivered.
+function confirmDelivery(user, id) {
+  unacked.get(user)?.delete(id);
+}
+
+// Offline queue, part 3: called when a user reconnects.
+// Re-sends everything not acked yet, oldest first (ordered by seq). The client ignores
+// ids it already shows, so a message that did arrive but whose ack was lost is not shown twice.
 function flushQueue(user) {
-  const queue = offlineQueue.get(user);
-  if (!queue) return;
-  queue.sort((a, b) => a.seq - b.seq);
-  offlineQueue.delete(user);
-  for (let i = 0; i < queue.length; i++) {
-    if (!sendRaw(user, queue[i].message)) {
-      offlineQueue.set(user, queue.slice(i));
-      return;
-    }
+  const pending = unacked.get(user);
+  if (!pending) return;
+  const ordered = [...pending.values()].sort((a, b) => a.seq - b.seq);
+  for (const { message } of ordered) {
+    if (!sendRaw(user, message)) return; // socket died again: the rest stays queued
   }
 }
 
@@ -146,11 +151,28 @@ function handleMessage(username, proto, raw) {
   // Never trust the sender field. Use the name this socket logged in with.
   message.sender = username;
 
-  if (message.type === 'ack') return; // acks from clients are accepted and ignored
+  // A client acks every message it receives, so the server can stop re-sending it.
+  if (message.type === 'ack') {
+    confirmDelivery(username, message.id);
+    return;
+  }
 
   // Join a room. Needs "join" in TYPES in protocols/message.js.          [checklist 6]
+  // The creator lists the other members in body ("sara,omar"), so they are added
+  // too and get the group's messages without having to join themselves.
   if (message.type === 'join') {
-    joinRoom(username, message.receiver);
+    const room = message.receiver;
+    // A group may not take a username, or messages to that user would go to the group.
+    if (!rooms.has(room) && getUser(room)) {
+      stats.errors++;
+      sendRaw(username, makeMessage('error', username, 'group name is taken by a user', message.id));
+      return;
+    }
+    const listed = message.body.split(',').map((m) => m.trim()).filter((m) => getUser(m));
+    for (const member of new Set([username, ...listed])) {
+      joinRoom(member, room);
+      events.emit('join', member, room); // Student 4 stores group membership
+    }
     sendRaw(username, makeMessage('ack', username, '', message.id));
     return;
   }
@@ -181,8 +203,10 @@ function handleMessage(username, proto, raw) {
   // Accepted: remember the id, confirm receipt to the sender, tell Student 4, then route.
   seenIds.add(message.id);
   stats.messages++;
+  // Log what the server actually sees. With encryption on, body is only ciphertext (hex).
+  console.log(`msg ${message.sender} -> ${message.receiver}: ${message.body}`);
   sendRaw(username, makeMessage('ack', username, '', message.id));
-  events.emit('message', message);
+  events.emit('message', { ...message, isGroup: !!room }); // Student 4 stores it (isGroup tells db 1-to-1 from group)
 
   if (room) sendToRoom(message); // group message goes to all members   [checklist 6]
   else sendToUser(message);      // direct message goes to one user      [checklist 2]
@@ -194,11 +218,16 @@ function handleMessage(username, proto, raw) {
 // Register and login use Student 2's bcrypt code. Login returns a token,
 // which the client must present when opening the WebSocket.
 // ---------------------------------------------------------------------
-const app = express();
+export const app = express(); // exported so Student 4 can add /stats and /api/history
 app.use(express.json());
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 app.use(express.static(path.join(here, '..', 'client'))); // Student 3's page
+// The page imports the shared protocol code and the @noble encryption libraries
+// directly in the browser (see the import map in client/index.html), so serve them too.
+// Only @noble is exposed from node_modules, not the server's other packages.
+app.use('/protocols', express.static(path.join(here, '..', 'protocols')));
+app.use('/node_modules/@noble', express.static(path.join(here, '..', 'node_modules', '@noble')));
 
 app.post('/api/register', async (req, res) => {
   const { username, password } = req.body || {};
@@ -288,9 +317,10 @@ export function getServerAddresses() {
 
 // ---------------------------------------------------------------------
 // 10. HEARTBEAT  [checklist 5]
-// A phone that leaves the Wi-Fi may never send a close event. Every 15 s we ping
+// A phone that leaves the Wi-Fi may never send a close event. Every 4 s we ping
 // each client. If one did not answer the previous ping, we terminate that socket
-// (which triggers the close handler above) so dead clients do not pile up.
+// (which triggers the close handler above) so dead clients do not pile up, and the
+// active-connection count drops within ~8 s (the rubric allows ~10 s).
 // ---------------------------------------------------------------------
 setInterval(() => {
   for (const { socket } of clients.values()) {
@@ -298,7 +328,7 @@ setInterval(() => {
     socket.isAlive = false;
     socket.ping();
   }
-}, 15000);
+}, 4000); // ping every 4 s: a dead phone is dropped within ~8 s (rubric wants ~10 s)
 
 // ---------------------------------------------------------------------
 // START  [checklist 1]
