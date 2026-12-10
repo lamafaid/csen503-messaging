@@ -2,6 +2,14 @@
 
 A real-time client-server messaging system. One laptop runs the server, and each team member's phone is a client in the mobile browser, all on the same Wi-Fi.
 
+## Design Document (submission PDF)
+
+- **[docs/Design-Document.pdf](docs/Design-Document.pdf)**: the 3-page design document (bullet points, 11 pt)
+  - Covers the design for each layer (network/link, transport, application), both protocols, the additional features (registration + storage, group chat, encryption) and the performance evaluation
+- Source: [docs/design-document.html](docs/design-document.html). To rebuild the PDF after editing it (Windows, Edge):
+  - `& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless=new --no-pdf-header-footer --print-to-pdf="$PWD\docs\Design-Document.pdf" "$PWD\docs\design-document.html"`
+- Performance numbers come from `node perf/bench.js all`; the raw data is in [results/](results/) (`summary.md` and one `.csv` per experiment)
+
 ## How to Run
 
 - Install Node.js (LTS), then run `npm install` in the repo root

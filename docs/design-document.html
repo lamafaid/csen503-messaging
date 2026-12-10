@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CSEN 503 Design Document: Real-Time Client-Server Messaging System</title>
+<!-- Source of docs/Design-Document.pdf. Edit this file, then re-print it to PDF (see README). -->
+<style>
+  @page { size: A4; margin: 14mm 15mm 14mm 15mm; }
+  body { font-family: "Calibri", "Segoe UI", Arial, sans-serif; font-size: 11pt; line-height: 1.18; color: #111; margin: 0; }
+  h1 { font-size: 15pt; margin: 0 0 1mm; color: #1d3557; }
+  .sub { font-size: 11pt; color: #444; margin: 0 0 2mm; }
+  h2 { font-size: 12.5pt; color: #1d3557; border-bottom: 1.2px solid #1d3557; margin: 3mm 0 1mm; padding-bottom: 0.4mm; }
+  h3 { font-size: 11pt; margin: 1.6mm 0 0.4mm; }
+  ul { margin: 0.4mm 0 0.8mm; padding-left: 5mm; }
+  li { margin: 0.2mm 0; }
+  ul ul { margin: 0; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 10pt; background: #f1f3f5; padding: 0 2px; border-radius: 2px; }
+  table { border-collapse: collapse; width: 100%; font-size: 10.5pt; margin: 1mm 0 1.2mm; }
+  th, td { border: 1px solid #b8c0cc; padding: 0.6mm 1.6mm; text-align: left; vertical-align: top; }
+  th { background: #e8edf3; }
+  td.n { text-align: right; white-space: nowrap; }
+  td.nw, th.nw { white-space: nowrap; }
+  table.proto td:first-child { width: 22mm; }
+  .two { display: flex; gap: 5mm; }
+  .two > div { flex: 1; }
+  table { break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<h1>Real-Time Client-Server Messaging System: Design Document</h1>
+<p class="sub">CSEN 503, Winter 2026 &middot; Repository: <code>github.com/lamafaid/csen503-messaging</code> &middot; Run: <code>npm install</code>, <code>node server/start.js</code>, open the printed <code>http://&lt;ip&gt;:8080</code> on each phone</p>
+
+<h2>1. Overview and team split</h2>
+<ul>
+  <li><b>Architecture:</b> one laptop runs the server (Node.js); each team member's phone is a client in its mobile browser (plain HTML/CSS/JS, nothing to install). All devices join the same Wi-Fi or phone hotspot.</li>
+  <li><b>Stack:</b> <code>express</code> (HTTP: page, login, history, stats) + <code>ws</code> (WebSocket over TCP) + SQLite (<code>node:sqlite</code>) + <code>bcryptjs</code> + <code>@noble/ciphers</code> (AES-GCM).</li>
+</ul>
+<table>
+  <tr><th>Folder</th><th>Contents</th><th class="nw">Owner</th></tr>
+  <tr><td><code>server/</code></td><td><code>server.js</code> routing, acks, offline queue, rooms, heartbeat; <code>start.js</code> entry point</td><td class="nw">Student 1</td></tr>
+  <tr><td><code>protocols/</code>, <code>auth/</code></td><td>Message format, Protocol 1 and 2, encryption, registration/login (+ unit tests)</td><td class="nw">Student 2</td></tr>
+  <tr><td><code>client/</code></td><td>Phone UI: <code>state/</code> data, <code>network/</code> socket and outbox, <code>ui/</code> screens</td><td class="nw">Student 3</td></tr>
+  <tr><td><code>server/db.js</code>, <code>persistence.js</code>, <code>stats.js</code>, <code>perf/</code></td><td>SQLite storage, history API, <code>/stats</code> page, benchmarks</td><td class="nw">Student 4</td></tr>
+</table>
+
+<h2>2. Network and link layer</h2>
+<ul>
+  <li><b>Local network:</b> laptop and phones on one Wi-Fi/hotspot (802.11 link layer); the laptop gets a private IPv4 address by DHCP (e.g. <code>172.20.10.x</code> on an iPhone hotspot).</li>
+  <li><b>Discovery:</b> the server listens on <code>0.0.0.0:8080</code> and prints every non-internal IPv4 address at startup; phones open that address. The client uses <code>location.host</code>, so no IP is hard-coded and the system works on any network.</li>
+  <li><b>Firewall:</b> one inbound rule for TCP 8080 on all network profiles, otherwise Windows drops the phones' SYN packets.</li>
+  <li><b>Why a hotspot, not university Wi-Fi:</b> large networks often use client isolation, which blocks device-to-device traffic.</li>
+</ul>
+
+<h2>3. Transport layer</h2>
+<ul>
+  <li><b>TCP via WebSocket:</b> TCP gives ordered, reliable byte streams on one link; WebSocket adds message framing (no manual length prefixes) and works from a phone browser. One long-lived socket per client, opened at <code>ws://&lt;ip&gt;:8080/?user=…&amp;token=…&amp;proto=json|text</code>.</li>
+  <li><b>Multiple simultaneous clients:</b> the server keeps one record per user (<code>username &rarr; {socket, protocol}</code>); Node's event loop serves all sockets concurrently.</li>
+  <li><b>Why app-level acks on top of TCP:</b> TCP only guarantees delivery to the receiving <i>kernel</i>. A phone that silently leaves the Wi-Fi still looks connected for seconds, so a write can &ldquo;succeed&rdquo; and never arrive. Only an ack from the receiver proves delivery.</li>
+  <li><b>No message loss:</b>
+    <ul>
+      <li>Client keeps every sent message in an <b>outbox</b> until the server acks it; the outbox is re-sent on every reconnect.</li>
+      <li>Server keeps every routed message in a per-receiver <b>unacked queue</b> (with a server-side sequence number) until the receiver acks it.</li>
+    </ul></li>
+  <li><b>No duplication:</b> every message has a UUID <code>id</code> made by the sender. The server remembers ids it has routed: a repeat is acked again (so the sender stops) but not routed again. The client also ignores ids it already shows.</li>
+  <li><b>Offline sync without refresh:</b> on reconnect the server re-sends the unacked queue oldest-first (by sequence number); the page reconnects by itself (backoff 1 s &rarr; 10 s, plus the browser <code>online</code> event) and loads missed history.</li>
+  <li><b>Closed / crashed sockets:</b> a <code>close</code> removes only that client; errors are caught per message. A <b>heartbeat</b> pings every 4 s and terminates sockets that did not answer, so a phone that vanished is dropped in &lt; 10 s.</li>
+  <li><b>Same user twice:</b> the newer socket wins; the old one is closed with code <code>4002</code> and its page stops reconnecting, so two tabs cannot kick each other in a loop. Code <code>4001</code> = not logged in.</li>
+</ul>
+
+<h2>4. Application layer</h2>
+<h3>4.1 Shared message structure (<code>protocols/message.js</code>)</h3>
+<ul>
+  <li>Fields: <code>type</code>, <code>id</code> (UUID), <code>sender</code>, <code>receiver</code> (username or group), <code>timestamp</code>, <code>body</code>.</li>
+  <li>Types: <code>msg</code> (chat), <code>ack</code> (same <code>id</code> as the acked message), <code>error</code> (reason in <code>body</code>), <code>join</code> (join/create a group).</li>
+  <li><code>validateMessage()</code> checks every decoded message; malformed input gets an <code>error</code> reply instead of crashing the server.</li>
+  <li>The server overwrites <code>sender</code> with the logged-in name, so nobody can impersonate another user.</li>
+</ul>
+<h3>4.2 Two application-layer protocols (same <code>encode()</code> / <code>decode()</code> interface)</h3>
+<table class="proto">
+  <tr><th></th><th>Protocol 1: WebSocket + JSON</th><th>Protocol 2: WebSocket + custom text</th></tr>
+  <tr><td>Format</td><td><code>{"type":"msg","id":"1","sender":"hala",…,"body":"hi"}</code></td><td><code>MSG|1|hala|sara|1793616564156|hi</code></td></tr>
+  <tr><td>Meaning of a field</td><td>Given by its name (self-describing)</td><td>Given by its position (fixed order)</td></tr>
+  <tr><td>Escaping</td><td>Handled by JSON (quotes, <code>\n</code>, Unicode)</td><td><code>body</code> is last: the decoder splits off the first 5 fields and keeps the rest, so <code>|</code> in the body is safe; usernames may not contain <code>|</code></td></tr>
+  <tr><td>Error handling</td><td>Invalid JSON is caught</td><td>Fewer than 6 fields is rejected</td></tr>
+  <tr><td>Size*</td><td><b>228 B</b> per message</td><td><b>165 B</b> per message (&minus;28%)</td></tr>
+</table>
+<ul>
+  <li>*Measured on the wire for a 100-byte body (unencrypted).</li>
+  <li><b>Per-client choice:</b> each socket picks its protocol at connect time (<code>proto=json|text</code>), and the phone can switch with the Protocol 1/2 buttons. The server decodes with the sender's protocol and re-encodes with each receiver's, so a P1 phone and a P2 phone can chat.</li>
+  <li><b>Encapsulation tested</b> with Arabic, quotes, braces, <code>|</code>, <code>\</code>, literal <code>\n</code>/<code>\t</code> and real newlines: all arrive unchanged (unit tests + phones).</li>
+</ul>
+<h3>4.3 User interface and monitoring</h3>
+<ul>
+  <li><b>UI:</b> mobile-first chat list (All / Direct / Groups tabs, search, unread badges) and a separate chat log per contact or group; message status <i>Sending… / Delivered / Failed</i>. The contact list is loaded from the server (<code>GET /api/users</code>).</li>
+  <li><b>Metrics (<code>/stats</code>, live every second):</b> active and total connections, messages, messages/s, bytes/s, duplicates dropped, errors. The server log shows each message's protocol and size, e.g. <code>msg [P2 text, 70 B] omar -&gt; lama: …</code>.</li>
+</ul>
+
+<h2>5. Additional functionality</h2>
+<h3>5.1 Registration and persistent storage (history across devices)</h3>
+<ul>
+  <li><code>POST /api/register</code> and <code>/api/login</code>; login returns a random token that the WebSocket must present.</li>
+  <li>Passwords hashed with <b>bcrypt</b> (cost 10, random salt per user), never stored in plain text. Wrong user and wrong password give the same error, so usernames cannot be probed.</li>
+  <li>SQLite tables <code>users</code>, <code>messages</code> (primary key = message <code>id</code>, so <code>INSERT OR IGNORE</code> makes saving idempotent), <code>group_members</code>. <code>synchronous = FULL</code>: a saved message survives a crash.</li>
+  <li><code>GET /api/history</code> returns the full history for the logged-in user, so a second device or a restarted server shows every message.</li>
+</ul>
+<h3>5.2 Group chat</h3>
+<ul>
+  <li>A <code>join</code> message with <code>receiver</code> = group name creates the group; the creator lists members in <code>body</code> (<code>"sara,omar"</code>).</li>
+  <li>A group message goes to every member except the sender; offline members get it through the same ack-based queue. Non-members cannot post, and a group cannot take a username. Membership is stored in SQLite and restored on restart.</li>
+</ul>
+<h3>5.3 End-to-end symmetric encryption</h3>
+<ul>
+  <li><b>AES-256-GCM</b> in the browser; key from a shared passphrase with <b>PBKDF2-SHA256</b> (100,000 iterations), so the key never travels over the network.</li>
+  <li>A fresh 12-byte random nonce per message, sent in front of the ciphertext (<code>body</code> = nonce hex + ciphertext hex). GCM's tag detects a wrong key or tampering: <code>decrypt()</code> returns <code>null</code>, never garbage.</li>
+  <li>The server only sees ciphertext (visible in its log); <code>sender</code>, <code>receiver</code> and <code>timestamp</code> stay in clear because the server needs them for routing.</li>
+  <li>Why not Web Crypto: <code>crypto.subtle</code> only exists on HTTPS or localhost, and the phones load the page over plain HTTP, so we use <code>@noble/ciphers</code>.</li>
+</ul>
+
+<h2>6. Performance evaluation</h2>
+<ul>
+  <li><b>Method (<code>perf/bench.js</code>):</b> sender and receiver run in one process (same clock), talk to the real server with the team's real protocol and crypto code, and measure end-to-end time sender &rarr; server &rarr; receiver. 50 messages &times; 5 runs per setup, 3 warm-up messages discarded, 100-byte body. Run on the server laptop (loopback), so the numbers show the cost of our software, not of the radio link. Raw data: <code>results/*.csv</code>.</li>
+</ul>
+<table>
+  <tr><th>Metric</th><th>Setup</th><th>Median (ms)</th><th>Mean (ms)</th><th>P95 (ms)</th><th>Lost</th></tr>
+  <tr><td rowspan="1">1. Latency</td><td>Protocol 1, unencrypted</td><td class="n">2.73</td><td class="n">3.07</td><td class="n">4.51</td><td class="n">0 / 250</td></tr>
+  <tr><td rowspan="2">2. Protocol comparison</td><td>Protocol 1 (JSON), 228 B/msg</td><td class="n">2.24</td><td class="n">2.27</td><td class="n">3.34</td><td class="n">0 / 250</td></tr>
+  <tr><td>Protocol 2 (text), 165 B/msg</td><td class="n">1.86</td><td class="n">2.20</td><td class="n">4.39</td><td class="n">0 / 250</td></tr>
+  <tr><td rowspan="2">3. Encryption (additional feature)</td><td>Unencrypted</td><td class="n">1.90</td><td class="n">4.66</td><td class="n">17.83</td><td class="n">0 / 250</td></tr>
+  <tr><td>AES-256-GCM, 384 B/msg (P1)</td><td class="n">2.95</td><td class="n">16.43</td><td class="n">76.33</td><td class="n">0 / 250</td></tr>
+  <tr><td rowspan="3">4. Scalability</td><td>2 clients (1 pair)</td><td class="n">2.05</td><td class="n">6.45</td><td class="n">8.96</td><td class="n">0 / 250</td></tr>
+  <tr><td>4 clients (2 pairs)</td><td class="n">3.91</td><td class="n">11.85</td><td class="n">74.20</td><td class="n">0 / 500</td></tr>
+  <tr><td>8 clients (4 pairs)</td><td class="n">8.27</td><td class="n">21.12</td><td class="n">86.85</td><td class="n">0 / 1000</td></tr>
+</table>
+<ul>
+  <li><b>Latency:</b> a message crosses the server in about 3 ms; over the hotspot the radio adds a few ms more, which is still far below what a user notices (the in-app &ldquo;Send N test messages&rdquo; button measures it on the phones).</li>
+  <li><b>Protocols:</b> Protocol 2 is <b>28% smaller</b> (field names are not sent) and slightly faster at the median; the gap matters more for bandwidth than for latency at this size. JSON's advantage is that it is self-describing and easy to debug and extend.</li>
+  <li><b>Encryption:</b> +~1 ms at the median (PBKDF2 runs once at login, AES-GCM per message is cheap) and the message grows by 156 B (12-byte nonce + 16-byte tag, hex-encoded doubles the size). The higher mean and P95 come from a few slow outliers on the laptop, not from every message (the median moves by only ~1 ms).</li>
+  <li><b>Scalability:</b> median latency grows roughly linearly with the number of clients sending at full speed at the same time (2 &rarr; 4 &rarr; 8 ms) because one Node.js thread serves every socket; still <b>zero loss</b> in all 3,000 measured messages.</li>
+</ul>
+
+<h2>7. Known limitations</h2>
+<ul>
+  <li>Login tokens and the in-flight unacked queue live in server memory: after a restart users log in again (all saved history is kept in SQLite).</li>
+  <li>The encryption passphrase is shared by hand; anyone who knows it can read that chat, and there is no forward secrecy. Metadata (sender, receiver, time) is visible to the server.</li>
+  <li>Plain HTTP/WS on the local network (no TLS); a single server is a single point of failure.</li>
+</ul>
+
+</body>
+</html>
