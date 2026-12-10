@@ -552,6 +552,34 @@ document.getElementById("new-chat-button").addEventListener("click", function ()
   openChat(name);
 });
 
+// Adds every registered user (except me) to the chat list.
+// Runs on every connect and every 10 s, so people who register later show up too.
+async function loadUsers() {
+  if (!authToken) {
+    return;
+  }
+  try {
+    const res = await fetch(apiBase() + "/api/users?token=" + encodeURIComponent(authToken));
+    if (!res.ok) {
+      return;
+    }
+    const data = await res.json();
+    let added = false;
+    (data.users || []).forEach(function (name) {
+      if (name !== myName && !contacts.some(function (c) { return c.name === name; })) {
+        contacts.push({ name: name, isGroup: false });
+        added = true;
+      }
+    });
+    if (added) {
+      renderChatList();
+    }
+  } catch (e) {
+    console.log("Could not load users");
+  }
+}
+setInterval(loadUsers, 10000);
+
 async function loadHistory() {
   try {
     const res = await fetch(

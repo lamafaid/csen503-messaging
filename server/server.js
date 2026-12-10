@@ -22,7 +22,7 @@ import { fileURLToPath } from 'url';
 
 import * as json from '../protocols/protocol1.js'; // Protocol 1: WebSocket + JSON (Student 2)
 import * as text from '../protocols/protocol2.js'; // Protocol 2: WebSocket + custom text (Student 2)
-import { register, login, getUser } from '../auth/auth.js'; // bcrypt registration and login (Student 2)
+import { register, login, getUser, listUsers } from '../auth/auth.js'; // bcrypt registration and login (Student 2)
 
 // ---------------------------------------------------------------------
 // 1. SERVER SETUP  [checklist 1]
@@ -204,7 +204,9 @@ function handleMessage(username, proto, raw) {
   seenIds.add(message.id);
   stats.messages++;
   // Log what the server actually sees. With encryption on, body is only ciphertext (hex).
-  console.log(`msg ${message.sender} -> ${message.receiver}: ${message.body}`);
+  // [P1 json] / [P2 text] = the sender's protocol; the byte count shows P2 is smaller on the wire.
+  const label = proto === 'text' ? 'P2 text' : 'P1 json';
+  console.log(`msg [${label}, ${Buffer.byteLength(raw)} B] ${message.sender} -> ${message.receiver}: ${message.body}`);
   sendRaw(username, makeMessage('ack', username, '', message.id));
   events.emit('message', { ...message, isGroup: !!room }); // Student 4 stores it (isGroup tells db 1-to-1 from group)
 
@@ -244,6 +246,15 @@ app.post('/api/login', async (req, res) => {
   res.json({ ok: true, token });
 });
 
+// GET /api/users?token=TOKEN -> { users: ["farah", "sara", ...] }  (usernames only, never hashes)
+// The client fills its chat list from this, so newly registered users show up.
+app.get('/api/users', (req, res) => {
+  if (!tokens.has(String(req.query.token || ''))) {
+    return res.status(401).json({ error: 'not logged in' });
+  }
+  res.json({ users: listUsers() });
+});
+
 // ---------------------------------------------------------------------
 // 8. WEBSOCKET CONNECTIONS  [checklist 2 and 5]
 // Client connects to:
@@ -264,16 +275,18 @@ wss.on('connection', (socket, req) => {
     return;
   }
 
-  // Same user connecting again (phone reconnect): drop the old socket and keep the new one.
+  // Same user connecting again (phone reconnect, or a second tab/phone): keep the new socket.
+  // Close code 4002 tells the old page it was replaced, so it does not reconnect and kick
+  // this one out again (two tabs of the same user used to kick each other forever).
   const old = clients.get(username);
-  if (old) old.socket.terminate();
+  if (old) old.socket.close(4002, 'logged in somewhere else');
 
   // Create the record for this client.                                   [checklist 2]
   clients.set(username, { socket, proto });
   stats.connections = clients.size;
   stats.totalConnections++;
   socket.isAlive = true;
-  console.log(`+ ${username} connected (${proto}), online: ${clients.size}`);
+  console.log(`+ ${username} connected (${proto === 'text' ? 'P2 text' : 'P1 json'}), online: ${clients.size}`);
   events.emit('connect', username); // hand-off event                     [checklist 7]
 
   // Reconnect sync: deliver everything this user missed while offline.   [checklist 4]
