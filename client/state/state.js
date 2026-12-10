@@ -1,8 +1,5 @@
+// Filled from the server after login (GET /api/users), plus groups and anyone in the history.
 const contacts = [
-  { name: "Lama", isGroup: false },
-  { name: "Abdelrahman", isGroup: false },
-  { name: "Farah", isGroup: false },
-  { name: "Habiba", isGroup: false },
   { name: "Project Team", isGroup: true, members: [] },
 ];
 const chatLogs = {};
