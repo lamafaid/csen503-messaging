@@ -421,6 +421,12 @@ document.getElementById("create-group-button").addEventListener("click", functio
     alert("Please enter a group name");
     return;
   }
+
+  if (groupName.includes("|")) {
+  alert("Group name cannot contain |");
+  return;
+  }
+
   if (members.length === 0) {
     alert("Pick at least one member");
     return;
