@@ -12,17 +12,30 @@
     <div id="login-screen">
       <h1>Login</h1>
             <input id="name-input" type="text" placeholder="Username">
-      <input id="password-input" type="password" placeholder="Password">
-      <input id="passphrase-input" type="password" placeholder="Encryption passphrase (optional)">
+      <div class="pw-wrap"><input id="password-input" type="password" placeholder="Password"><button type="button" class="eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
+      <div class="pw-wrap"><input id="passphrase-input" type="password" placeholder="Encryption passphrase (optional)"><button type="button" class="eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
       <div id="login-error"></div>
       <button id="join-button">Log in</button>
-      <button id="register-button">Register</button>
+      <button id="register-button">Create an account</button>
+    </div>
+
+    <div id="register-screen" class="hidden">
+      <h1>Create account</h1>
+      <input id="reg-name-input" type="text" placeholder="Username">
+      <div class="pw-wrap"><input id="reg-password-input" type="password" placeholder="Password"><button type="button" class="eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
+      <div class="pw-wrap"><input id="reg-confirm-input" type="password" placeholder="Confirm password"><button type="button" class="eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
+      <div id="register-error"></div>
+      <button id="create-account-button">Create account</button>
+      <button id="back-to-login-button">Back to login</button>
     </div>
 
     <div id="chat-list-screen" class="hidden">
       <div id="list-header">
         <h1 id="welcome-text">Your chats</h1>
-        <button id="new-group-button">New group</button>
+        <div id="list-actions">
+          <button id="new-group-button">New group</button>
+          <button id="logout-button">Log out</button>
+        </div>
       </div>
       <input id="search-input" type="text" placeholder="Search chats">
             <div id="new-chat-row">
@@ -35,6 +48,7 @@
         <button class="tab">Groups</button>
       </div>
       <ul id="chat-list"></ul>
+      <div id="empty-state" class="hidden"></div>
     </div>
 
         <div id="new-group-screen" class="hidden">
@@ -71,9 +85,23 @@
       </details>
       <div id="messages"></div>
       <div id="typing-indicator" class="hidden"><span></span><span></span><span></span></div>
+      <div id="scroll-wrap">
+        <button id="scroll-down" class="hidden" aria-label="Scroll to the latest message"><span id="scroll-badge" class="hidden"></span></button>
+      </div>
       <div id="chat-input-bar">
         <textarea id="message-input" rows="1" placeholder="Type a message"></textarea>
         <button id="send-button">Send</button>
+      </div>
+
+      <div id="group-info" class="hidden">
+        <div id="group-info-header">
+          <button id="group-info-close" aria-label="Close"></button>
+          <h2>Group info</h2>
+        </div>
+        <div id="group-info-avatar"></div>
+        <h2 id="group-info-name"></h2>
+        <div id="group-info-count"></div>
+        <ul id="group-info-members"></ul>
       </div>
     </div>
 

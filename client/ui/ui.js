@@ -14,6 +14,60 @@ const chatAvatar = document.getElementById("chat-avatar");
 const typingIndicator = document.getElementById("typing-indicator");
 const newGroupScreen = document.getElementById("new-group-screen");
 const memberPicker = document.getElementById("member-picker");
+const registerScreen = document.getElementById("register-screen");
+
+const drafts = {};      // half-typed message per chat
+let stickNext = false;  // scroll to the bottom on the next render
+let newLineIndex = -1;  // where the "new messages" line goes (index in the chat log)
+let newLineCount = 0;
+let awayCount = 0;      // messages that arrived while you were scrolled up
+let lastCount = 0;
+
+function isNearBottom() {
+  return messages.scrollHeight - messages.scrollTop - messages.clientHeight < 120;
+}
+
+function updateScrollButton() {
+  const away = !isNearBottom();
+  document.getElementById("scroll-down").classList.toggle("hidden", !away);
+  const badge = document.getElementById("scroll-badge");
+  badge.textContent = awayCount;
+  badge.classList.toggle("hidden", !away || awayCount === 0);
+}
+
+function autosizeInput() {
+  messageInput.style.height = "auto";
+  if (messageInput.value !== "" && messageInput.offsetParent !== null) {
+    messageInput.style.height = Math.min(messageInput.scrollHeight + 2, 120) + "px";
+  }
+}
+
+// A copy of the starting contacts, so Log out can put them back.
+const initialContacts = JSON.parse(JSON.stringify(contacts));
+
+function clockTime(ts) {
+  return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+const TICKS = {
+  sending: '<svg viewBox="0 0 18 12"><path d="M2 6.5 5.5 10 14 2"/></svg>',
+  delivered: '<svg viewBox="0 0 18 12"><path d="M1.5 6.5 5 10 12.5 2"/><path d="M8 9.2 9 10 16.5 2"/></svg>',
+  failed: '<svg viewBox="0 0 18 12"><circle cx="9" cy="6" r="5"/><path d="M9 3.5v3M9 8.6v.1"/></svg>',
+};
+
+function dayLabel(ts) {
+  const d = new Date(ts);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) {
+    return "Today";
+  }
+  if (d.toDateString() === yesterday.toDateString()) {
+    return "Yesterday";
+  }
+  return d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+}
 
 let sentTimes = {};
 let latencies = [];
@@ -47,15 +101,29 @@ function renderChatList() {
     const nameEl = document.createElement("div");
     nameEl.className = "name";
     nameEl.textContent = contactName;
+    const log = chatLogs[contactName] || [];
+    const last = log[log.length - 1];
+
     const preview = document.createElement("div");
     preview.className = "preview";
-    preview.textContent = "Tap to open the chat";
+    if (last) {
+      let who = "";
+      if (last.mine) {
+        who = "You: ";
+      } else if (contact.isGroup) {
+        who = last.sender + ": ";
+      }
+      preview.textContent = who + last.text.replace(/\s+/g, " ");
+    } else {
+      preview.textContent = "No messages yet";
+    }
+    if (drafts[contactName] && drafts[contactName].trim() !== "") {
+      preview.textContent = "Draft: " + drafts[contactName].replace(/\s+/g, " ");
+      preview.classList.add("draft");
+    }
     info.appendChild(nameEl);
     info.appendChild(preview);
     li.appendChild(info);
-
-    const log = chatLogs[contactName] || [];
-    const last = log[log.length - 1];
 
     const meta = document.createElement("div");
     meta.className = "meta";
@@ -89,6 +157,20 @@ function renderChatList() {
     });
     chatList.appendChild(li);
   });
+
+  const empty = document.getElementById("empty-state");
+  if (visible.length === 0) {
+    if (searchText !== "") {
+      empty.textContent = "No chats match your search";
+    } else if (currentTab === "Groups") {
+      empty.textContent = "No groups yet. Tap New group to create one.";
+    } else {
+      empty.textContent = "No chats yet. Type a username above to start one.";
+    }
+    empty.classList.remove("hidden");
+  } else {
+    empty.classList.add("hidden");
+  }
 }
 
 const nameColors = ["#e8b4b8", "#cfc3c4", "#d9a79a", "#b8c4d9", "#c9b8d9", "#a8d0b8"];
@@ -102,7 +184,9 @@ function senderColor(name) {
 }
 
 function renderMessages() {
-    updateSubtitle();
+  updateSubtitle();
+  const wasNear = isNearBottom();
+  const keepScroll = messages.scrollTop;
   messages.innerHTML = "";
 
   const log = chatLogs[currentContact] || [];
@@ -110,7 +194,25 @@ function renderMessages() {
     return c.isGroup && c.name === currentContact;
   });
 
+  let lastDay = "";
   log.forEach(function (message, index) {
+    const when = message.time || Date.now();
+    const day = dayLabel(when);
+    if (day !== lastDay) {
+      const sep = document.createElement("div");
+      sep.className = "day-sep";
+      sep.textContent = day;
+      messages.appendChild(sep);
+      lastDay = day;
+    }
+
+    if (index === newLineIndex) {
+      const line = document.createElement("div");
+      line.className = "new-line";
+      line.textContent = newLineCount === 1 ? "1 new message" : newLineCount + " new messages";
+      messages.appendChild(line);
+    }
+
     const bubble = document.createElement("div");
     bubble.className = message.mine ? "bubble sent" : "bubble received";
     if (index === log.length - 1) {
@@ -130,6 +232,20 @@ function renderMessages() {
     body.textContent = message.text;
     bubble.appendChild(body);
 
+    const meta = document.createElement("div");
+    meta.className = "msg-meta";
+    const timeEl = document.createElement("span");
+    timeEl.textContent = clockTime(when);
+    meta.appendChild(timeEl);
+    if (message.mine) {
+      const state = message.status === "sending" || message.status === "failed" ? message.status : "delivered";
+      const tickEl = document.createElement("span");
+      tickEl.className = "tick " + state;
+      tickEl.innerHTML = TICKS[state];
+      meta.appendChild(tickEl);
+    }
+    bubble.appendChild(meta);
+
     if (showSender) {
       const row = document.createElement("div");
       row.className = "msg-row";
@@ -145,41 +261,52 @@ function renderMessages() {
       messages.appendChild(bubble);
     }
 
-    if (message.mine) {
+    if (message.mine && message.status === "failed") {
       const status = document.createElement("div");
       status.className = "status";
-            if (message.status === "sending") {
-        status.textContent = "Sending...";
-      } else if (message.status === "failed") {
-        status.textContent = "Failed: " + message.error;
-      } else {
-        status.textContent = "Delivered";
-      }
+      status.textContent = "Failed: " + message.error;
       messages.appendChild(status);
     }
   });
 
   messages.appendChild(typingIndicator);
-  messages.scrollTop = messages.scrollHeight;
+
+  if (stickNext || wasNear) {
+    awayCount = 0;
+    messages.scrollTop = messages.scrollHeight;
+    const line = messages.querySelector(".new-line");
+    if (stickNext && line) {
+      // opening a chat with unread messages: start at the "new messages" line
+      messages.scrollTop =
+        line.getBoundingClientRect().top - messages.getBoundingClientRect().top + messages.scrollTop - 40;
+    }
+  } else {
+    messages.scrollTop = keepScroll;
+    awayCount += Math.max(0, log.length - lastCount);
+  }
+  lastCount = log.length;
+  stickNext = false;
+  updateScrollButton();
 }
 
 function openChat(contactName) {
   currentContact = contactName;
+  const log = chatLogs[contactName] || [];
+  newLineCount = Math.min(unread[contactName] || 0, log.length);
+  newLineIndex = newLineCount > 0 ? log.length - newLineCount : -1;
   unread[contactName] = 0;
+  stickNext = true;
+  lastCount = log.length;
+  awayCount = 0;
+  closeGroupInfo();
   chatTitle.textContent = contactName;
-
-  const contact = contacts.find(function (c) { return c.name === contactName; });
-  const subtitle = document.getElementById("chat-subtitle");
-  if (contact && contact.isGroup && contact.members) {
-    subtitle.textContent = contact.members.concat("You").join(", ");
-  } else {
-    subtitle.textContent = "";
-  }
-
   chatAvatar.textContent = contactName[0];
-  renderMessages();
+
   chatListScreen.classList.add("hidden");
   chatScreen.classList.remove("hidden");
+  messageInput.value = drafts[contactName] || "";
+  autosizeInput();
+  renderMessages();
 }
 
 function setTyping(on) {
@@ -249,6 +376,9 @@ function handleIncoming(msg) {
     text = cryptoModule.decrypt(cryptoKey, msg.body) || "[could not decrypt]";
   }
   chatLogs[key].push({ id: msg.id, text: text, mine: false, sender: msg.sender, time: Date.now() });
+  if (navigator.vibrate) {
+    navigator.vibrate(60); // short buzz on phones that support it (Android; iPhone ignores it)
+  }
 
   if (key === currentContact && !chatScreen.classList.contains("hidden")) {
     renderMessages();
@@ -259,7 +389,9 @@ function handleIncoming(msg) {
 }
 
 function showLoginError(text) {
-  document.getElementById("login-error").textContent = text;
+  const el = document.getElementById("login-error");
+  el.textContent = text;
+  el.classList.remove("ok");
 }
 
 async function startSession(isRegister) {
@@ -291,6 +423,7 @@ async function startSession(isRegister) {
   const pass = document.getElementById("passphrase-input").value;
   cryptoKey = pass ? cryptoModule.deriveKey(pass) : null;
   document.getElementById("encryption-chip").textContent = cryptoKey ? "Encrypted" : "Not encrypted";
+  document.getElementById("encryption-chip").classList.toggle("off", !cryptoKey);
   connect();
   welcomeText.textContent = "Messages";
   renderChatList();
@@ -302,8 +435,95 @@ button.addEventListener("click", function () {
   startSession(false);
 });
 
+function showRegisterError(text) {
+  document.getElementById("register-error").textContent = text;
+}
+
 document.getElementById("register-button").addEventListener("click", function () {
-  startSession(true);
+  showLoginError("");
+  showRegisterError("");
+  loginScreen.classList.add("hidden");
+  registerScreen.classList.remove("hidden");
+});
+
+document.getElementById("back-to-login-button").addEventListener("click", function () {
+  registerScreen.classList.add("hidden");
+  loginScreen.classList.remove("hidden");
+});
+
+document.getElementById("create-account-button").addEventListener("click", async function () {
+  const name = document.getElementById("reg-name-input").value.trim();
+  const password = document.getElementById("reg-password-input").value;
+  const confirm = document.getElementById("reg-confirm-input").value;
+
+  if (name === "" || password === "") {
+    showRegisterError("Please enter a username and password");
+    return;
+  }
+  if (password !== confirm) {
+    showRegisterError("Passwords do not match");
+    return;
+  }
+  showRegisterError("");
+
+  const reg = await authRequest("/api/register", name, password);
+  if (reg.error) {
+    showRegisterError(reg.error);
+    return;
+  }
+
+  document.getElementById("reg-name-input").value = "";
+  document.getElementById("reg-password-input").value = "";
+  document.getElementById("reg-confirm-input").value = "";
+  nameInput.value = name;
+  registerScreen.classList.add("hidden");
+  loginScreen.classList.remove("hidden");
+  const note = document.getElementById("login-error");
+  note.textContent = "Account created. Please log in.";
+  note.classList.add("ok");
+});
+
+// Eye button: show or hide the password in the field next to it.
+document.querySelectorAll(".eye").forEach(function (eye) {
+  eye.addEventListener("click", function () {
+    const input = eye.previousElementSibling;
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    eye.classList.toggle("on", show);
+  });
+});
+
+// Log out: close the connection for good and clear everything about this user.
+document.getElementById("logout-button").addEventListener("click", function () {
+  const old = socket;
+  socket = null; // so the close handler does not try to reconnect
+  if (old) {
+    old.close();
+  }
+  myName = "";
+  authToken = "";
+  cryptoKey = null;
+  currentContact = "";
+  outbox.length = 0;
+  Object.keys(chatLogs).forEach(function (k) { delete chatLogs[k]; });
+  Object.keys(unread).forEach(function (k) { delete unread[k]; });
+  contacts.splice(0, contacts.length, ...JSON.parse(JSON.stringify(initialContacts)));
+  Object.keys(drafts).forEach(function (k) { delete drafts[k]; });
+  messageInput.value = "";
+  newLineIndex = -1;
+  closeGroupInfo();
+  searchText = "";
+  document.getElementById("search-input").value = "";
+  document.getElementById("password-input").value = "";
+  document.getElementById("passphrase-input").value = "";
+  chatList.innerHTML = "";
+  messages.innerHTML = "";
+  setStatus(false, "Offline");
+  chatScreen.classList.add("hidden");
+  newGroupScreen.classList.add("hidden");
+  chatListScreen.classList.add("hidden");
+  loginScreen.classList.remove("hidden");
+  showLoginError("");
 });
 
 sendButton.addEventListener("click", function () {
@@ -325,9 +545,12 @@ sendButton.addEventListener("click", function () {
     timestamp: Date.now(),
     body: cryptoKey ? cryptoModule.encrypt(cryptoKey, text) : text,
   });
+  stickNext = true;
   renderMessages();
 
   messageInput.value = "";
+  drafts[currentContact] = "";
+  autosizeInput();
 });
 
 document.querySelectorAll(".protocol").forEach(function (btn) {
@@ -421,12 +644,10 @@ document.getElementById("create-group-button").addEventListener("click", functio
     alert("Please enter a group name");
     return;
   }
-
   if (groupName.includes("|")) {
-  alert("Group name cannot contain |");
-  return;
+    alert("Group name cannot contain |");
+    return;
   }
-
   if (members.length === 0) {
     alert("Pick at least one member");
     return;
@@ -517,6 +738,8 @@ function handleError(msg) {
 }
 
 backButton.addEventListener("click", function () {
+  newLineIndex = -1;
+  closeGroupInfo();
   renderChatList();
   chatScreen.classList.add("hidden");
   chatListScreen.classList.remove("hidden");
@@ -557,6 +780,88 @@ document.getElementById("new-chat-button").addEventListener("click", function ()
   input.value = "";
   openChat(name);
 });
+
+messageInput.addEventListener("input", function () {
+  drafts[currentContact] = messageInput.value;
+  autosizeInput();
+});
+
+messages.addEventListener("scroll", function () {
+  if (isNearBottom()) {
+    awayCount = 0;
+  }
+  updateScrollButton();
+});
+
+document.getElementById("scroll-down").addEventListener("click", function () {
+  awayCount = 0;
+  messages.scrollTo({ top: messages.scrollHeight, behavior: "smooth" });
+});
+
+function closeGroupInfo() {
+  document.getElementById("group-info").classList.add("hidden");
+}
+
+function openGroupInfo() {
+  const contact = contacts.find(function (c) { return c.name === currentContact; });
+  if (!contact || !contact.isGroup) {
+    return;
+  }
+  const people = [{ name: myName, you: true }].concat(
+    (contact.members || []).map(function (n) { return { name: n, you: false }; })
+  );
+  document.getElementById("group-info-avatar").textContent = contact.name[0];
+  document.getElementById("group-info-name").textContent = contact.name;
+  document.getElementById("group-info-count").textContent =
+    people.length + (people.length === 1 ? " member" : " members");
+  const list = document.getElementById("group-info-members");
+  list.innerHTML = "";
+  people.forEach(function (p) {
+    const li = document.createElement("li");
+    li.className = "member-row";
+    const av = document.createElement("div");
+    av.className = "avatar";
+    av.textContent = p.name[0];
+    const nm = document.createElement("div");
+    nm.className = "name";
+    nm.textContent = p.you ? p.name + " (you)" : p.name;
+    li.appendChild(av);
+    li.appendChild(nm);
+    list.appendChild(li);
+  });
+  document.getElementById("group-info").classList.remove("hidden");
+}
+
+document.getElementById("chat-title-box").addEventListener("click", openGroupInfo);
+document.getElementById("group-info-close").addEventListener("click", closeGroupInfo);
+
+// Adds every registered user (except me) to the chat list.
+// Runs on every connect and every 10 s, so people who register later show up too.
+async function loadUsers() {
+  if (!authToken) {
+    return;
+  }
+  try {
+    const res = await fetch(apiBase() + "/api/users?token=" + encodeURIComponent(authToken));
+    if (!res.ok) {
+      return;
+    }
+    const data = await res.json();
+    let added = false;
+    (data.users || []).forEach(function (name) {
+      if (name !== myName && !contacts.some(function (c) { return c.name === name; })) {
+        contacts.push({ name: name, isGroup: false });
+        added = true;
+      }
+    });
+    if (added) {
+      renderChatList();
+    }
+  } catch (e) {
+    console.log("Could not load users");
+  }
+}
+setInterval(loadUsers, 10000);
 
 async function loadHistory() {
   try {
