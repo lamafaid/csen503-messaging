@@ -18,10 +18,61 @@ const registerScreen = document.getElementById("register-screen");
 
 const drafts = {};      // half-typed message per chat
 let stickNext = false;  // scroll to the bottom on the next render
+let jumpToLine = false; // only when a chat is opened: start at the "new messages" line
 let newLineIndex = -1;  // where the "new messages" line goes (index in the chat log)
 let newLineCount = 0;
 let awayCount = 0;      // messages that arrived while you were scrolled up
 let lastCount = 0;
+
+// Hidden "group created" message: carries the member list so every member's page
+// can create the group (with all names) right away. It is never shown as a bubble.
+const GROUP_PREFIX = "~~group~~";
+
+function applyGroupNotice(groupName, text) {
+  const names = text.slice(GROUP_PREFIX.length).split(",").filter(Boolean);
+  let group = contacts.find(function (c) { return c.isGroup && c.name === groupName; });
+  if (!group) {
+    group = { name: groupName, isGroup: true, members: [] };
+    contacts.push(group);
+  }
+  if (!group.members) {
+    group.members = [];
+  }
+  names.forEach(function (n) {
+    if (n !== myName && !group.members.includes(n)) {
+      group.members.push(n);
+    }
+  });
+  renderChatList();
+  if (currentContact === groupName && !chatScreen.classList.contains("hidden")) {
+    updateSubtitle();
+  }
+}
+
+function sendGroupNotice(groupName, members) {
+  const notice = GROUP_PREFIX + [myName].concat(members).join(",");
+  sendToServer({
+    type: "msg",
+    id: myName + "-grp-" + groupName + "-" + Date.now(),
+    sender: myName,
+    receiver: groupName,
+    timestamp: Date.now(),
+    body: cryptoKey ? cryptoModule.encrypt(cryptoKey, notice) : notice,
+  });
+}
+
+// Acks can arrive hundreds at a time (test button), so redraw at most once per moment.
+let renderQueued = false;
+function scheduleRender() {
+  if (renderQueued) {
+    return;
+  }
+  renderQueued = true;
+  setTimeout(function () {
+    renderQueued = false;
+    renderMessages();
+  }, 30);
+}
 
 function isNearBottom() {
   return messages.scrollHeight - messages.scrollTop - messages.clientHeight < 120;
@@ -275,7 +326,7 @@ function renderMessages() {
     awayCount = 0;
     messages.scrollTop = messages.scrollHeight;
     const line = messages.querySelector(".new-line");
-    if (stickNext && line) {
+    if (jumpToLine && line) {
       // opening a chat with unread messages: start at the "new messages" line
       messages.scrollTop =
         line.getBoundingClientRect().top - messages.getBoundingClientRect().top + messages.scrollTop - 40;
@@ -286,6 +337,7 @@ function renderMessages() {
   }
   lastCount = log.length;
   stickNext = false;
+  jumpToLine = false;
   updateScrollButton();
 }
 
@@ -296,6 +348,7 @@ function openChat(contactName) {
   newLineIndex = newLineCount > 0 ? log.length - newLineCount : -1;
   unread[contactName] = 0;
   stickNext = true;
+  jumpToLine = true;
   lastCount = log.length;
   awayCount = 0;
   closeGroupInfo();
@@ -361,6 +414,9 @@ function handleIncoming(msg) {
     group.members.push(msg.sender);
   }
   const key = group ? msg.receiver : msg.sender;
+  if (!group && !contacts.some(function (c) { return c.name === key; })) {
+    contacts.push({ name: key, isGroup: false }); // someone new wrote to me: add them to my list
+  }
 
   if (!chatLogs[key]) {
     chatLogs[key] = [];
@@ -374,6 +430,10 @@ function handleIncoming(msg) {
   let text = msg.body;
   if (cryptoKey) {
     text = cryptoModule.decrypt(cryptoKey, msg.body) || "[could not decrypt]";
+  }
+  if (text.startsWith(GROUP_PREFIX)) {
+    applyGroupNotice(msg.receiver, text);
+    return;
   }
   chatLogs[key].push({ id: msg.id, text: text, mine: false, sender: msg.sender, time: Date.now() });
   if (navigator.vibrate) {
@@ -598,6 +658,10 @@ document.getElementById("test-button").addEventListener("click", function () {
     const id = myName + "-test-" + i + "-" + Date.now();
     sentTimes[id] = performance.now();
     const text = "test " + i;
+    if (!chatLogs[currentContact]) {
+      chatLogs[currentContact] = [];
+    }
+    chatLogs[currentContact].push({ id: id, text: text, status: "sending", mine: true, time: Date.now() });
     sendToServer({
       type: "msg",
       id: id,
@@ -607,6 +671,8 @@ document.getElementById("test-button").addEventListener("click", function () {
       body: cryptoKey ? cryptoModule.encrypt(cryptoKey, text) : text,
     });
   }
+  stickNext = true;
+  renderMessages();
 });
 
 function buildMemberPicker() {
@@ -655,6 +721,7 @@ document.getElementById("create-group-button").addEventListener("click", functio
 
   contacts.push({ name: groupName, isGroup: true, members: members });
     joinGroup(groupName, members);
+  sendGroupNotice(groupName, members);
   document.getElementById("group-name-input").value = "";
   newGroupScreen.classList.add("hidden");
   chatListScreen.classList.remove("hidden");
@@ -724,7 +791,7 @@ function handleAck(msg) {
   if (found) {
     found.status = "delivered";
   }
-  renderMessages();
+  scheduleRender();
 }
 
 function handleError(msg) {
@@ -734,7 +801,7 @@ function handleError(msg) {
     found.status = "failed";
     found.error = msg.body;
   }
-  renderMessages();
+  scheduleRender();
 }
 
 backButton.addEventListener("click", function () {
@@ -885,6 +952,10 @@ async function loadHistory() {
       let text = m.body;
       if (cryptoKey) {
         text = cryptoModule.decrypt(cryptoKey, m.body) || "[could not decrypt]";
+      }
+      if (text.startsWith(GROUP_PREFIX)) {
+        applyGroupNotice(m.receiver, text);
+        return;
       }
       chatLogs[key].push({ id: m.id, text: text, mine: mine, sender: m.sender, time: m.timestamp, status: "delivered" });
       if (!contacts.some(function (c) { return c.name === key; })) {

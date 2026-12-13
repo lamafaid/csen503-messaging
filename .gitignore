@@ -2,3 +2,8 @@ node_modules/
 .env
 *.db
 try*.js
+
+node_modules/
+data/*.db
+data/*.db-wal
+data/*.db-shm

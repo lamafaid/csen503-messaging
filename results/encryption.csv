@@ -1,0 +1,501 @@
+label,run,latency_ms
+Unencrypted,1,1.560
+Unencrypted,1,1.393
+Unencrypted,1,1.703
+Unencrypted,1,1.258
+Unencrypted,1,1.860
+Unencrypted,1,2.233
+Unencrypted,1,1.301
+Unencrypted,1,2.035
+Unencrypted,1,1.706
+Unencrypted,1,2.775
+Unencrypted,1,1.477
+Unencrypted,1,1.563
+Unencrypted,1,2.605
+Unencrypted,1,1.670
+Unencrypted,1,1.511
+Unencrypted,1,2.336
+Unencrypted,1,1.487
+Unencrypted,1,1.554
+Unencrypted,1,1.610
+Unencrypted,1,2.124
+Unencrypted,1,1.724
+Unencrypted,1,1.559
+Unencrypted,1,2.111
+Unencrypted,1,1.856
+Unencrypted,1,1.451
+Unencrypted,1,1.557
+Unencrypted,1,2.211
+Unencrypted,1,1.526
+Unencrypted,1,1.578
+Unencrypted,1,2.053
+Unencrypted,1,1.519
+Unencrypted,1,1.566
+Unencrypted,1,1.474
+Unencrypted,1,1.558
+Unencrypted,1,1.501
+Unencrypted,1,1.519
+Unencrypted,1,1.541
+Unencrypted,1,1.664
+Unencrypted,1,1.487
+Unencrypted,1,1.441
+Unencrypted,1,1.465
+Unencrypted,1,1.608
+Unencrypted,1,1.660
+Unencrypted,1,1.561
+Unencrypted,1,1.678
+Unencrypted,1,1.511
+Unencrypted,1,1.601
+Unencrypted,1,1.696
+Unencrypted,1,1.638
+Unencrypted,1,1.541
+Unencrypted,2,1.514
+Unencrypted,2,1.276
+Unencrypted,2,1.473
+Unencrypted,2,1.696
+Unencrypted,2,1.759
+Unencrypted,2,1.508
+Unencrypted,2,1.576
+Unencrypted,2,2.231
+Unencrypted,2,1.925
+Unencrypted,2,1.599
+Unencrypted,2,1.658
+Unencrypted,2,1.816
+Unencrypted,2,1.526
+Unencrypted,2,1.644
+Unencrypted,2,1.489
+Unencrypted,2,1.378
+Unencrypted,2,1.513
+Unencrypted,2,1.465
+Unencrypted,2,1.871
+Unencrypted,2,2.243
+Unencrypted,2,2.050
+Unencrypted,2,1.865
+Unencrypted,2,2.050
+Unencrypted,2,2.397
+Unencrypted,2,1.846
+Unencrypted,2,1.623
+Unencrypted,2,1.762
+Unencrypted,2,1.565
+Unencrypted,2,1.762
+Unencrypted,2,1.906
+Unencrypted,2,1.961
+Unencrypted,2,2.048
+Unencrypted,2,2.429
+Unencrypted,2,2.577
+Unencrypted,2,1.800
+Unencrypted,2,1.607
+Unencrypted,2,2.265
+Unencrypted,2,2.198
+Unencrypted,2,2.081
+Unencrypted,2,1.739
+Unencrypted,2,1.827
+Unencrypted,2,1.653
+Unencrypted,2,1.498
+Unencrypted,2,1.896
+Unencrypted,2,2.467
+Unencrypted,2,6.099
+Unencrypted,2,2.207
+Unencrypted,2,1.576
+Unencrypted,2,1.325
+Unencrypted,2,1.365
+Unencrypted,3,1.581
+Unencrypted,3,1.611
+Unencrypted,3,1.670
+Unencrypted,3,1.440
+Unencrypted,3,1.618
+Unencrypted,3,1.428
+Unencrypted,3,1.462
+Unencrypted,3,1.334
+Unencrypted,3,1.347
+Unencrypted,3,1.304
+Unencrypted,3,1.308
+Unencrypted,3,1.384
+Unencrypted,3,1.447
+Unencrypted,3,2.039
+Unencrypted,3,1.366
+Unencrypted,3,1.768
+Unencrypted,3,1.492
+Unencrypted,3,1.460
+Unencrypted,3,1.339
+Unencrypted,3,1.380
+Unencrypted,3,1.398
+Unencrypted,3,1.643
+Unencrypted,3,1.417
+Unencrypted,3,1.436
+Unencrypted,3,1.233
+Unencrypted,3,1.476
+Unencrypted,3,1.329
+Unencrypted,3,1.465
+Unencrypted,3,1.292
+Unencrypted,3,1.339
+Unencrypted,3,1.428
+Unencrypted,3,1.376
+Unencrypted,3,1.388
+Unencrypted,3,1.449
+Unencrypted,3,1.504
+Unencrypted,3,1.317
+Unencrypted,3,1.421
+Unencrypted,3,1.317
+Unencrypted,3,1.599
+Unencrypted,3,1.407
+Unencrypted,3,1.379
+Unencrypted,3,1.274
+Unencrypted,3,1.354
+Unencrypted,3,1.385
+Unencrypted,3,1.444
+Unencrypted,3,1.517
+Unencrypted,3,1.492
+Unencrypted,3,1.457
+Unencrypted,3,1.451
+Unencrypted,3,1.853
+Unencrypted,4,1.605
+Unencrypted,4,1.536
+Unencrypted,4,4.111
+Unencrypted,4,3.563
+Unencrypted,4,3.592
+Unencrypted,4,21.978
+Unencrypted,4,2.069
+Unencrypted,4,2.470
+Unencrypted,4,2.265
+Unencrypted,4,2.166
+Unencrypted,4,2.718
+Unencrypted,4,2.047
+Unencrypted,4,1.951
+Unencrypted,4,2.055
+Unencrypted,4,2.447
+Unencrypted,4,2.106
+Unencrypted,4,2.452
+Unencrypted,4,2.510
+Unencrypted,4,2.216
+Unencrypted,4,2.323
+Unencrypted,4,2.425
+Unencrypted,4,2.327
+Unencrypted,4,2.901
+Unencrypted,4,2.397
+Unencrypted,4,2.350
+Unencrypted,4,2.286
+Unencrypted,4,2.314
+Unencrypted,4,3.197
+Unencrypted,4,2.281
+Unencrypted,4,2.774
+Unencrypted,4,2.146
+Unencrypted,4,2.546
+Unencrypted,4,3.635
+Unencrypted,4,3.099
+Unencrypted,4,5.509
+Unencrypted,4,2.395
+Unencrypted,4,3.095
+Unencrypted,4,2.536
+Unencrypted,4,3.657
+Unencrypted,4,2.351
+Unencrypted,4,2.773
+Unencrypted,4,3.131
+Unencrypted,4,2.347
+Unencrypted,4,2.751
+Unencrypted,4,1.872
+Unencrypted,4,2.061
+Unencrypted,4,4.557
+Unencrypted,4,3.534
+Unencrypted,4,2.393
+Unencrypted,4,5.512
+Unencrypted,5,23.032
+Unencrypted,5,13.204
+Unencrypted,5,8.345
+Unencrypted,5,13.237
+Unencrypted,5,22.946
+Unencrypted,5,14.273
+Unencrypted,5,12.553
+Unencrypted,5,19.377
+Unencrypted,5,24.228
+Unencrypted,5,19.786
+Unencrypted,5,12.221
+Unencrypted,5,15.548
+Unencrypted,5,14.529
+Unencrypted,5,19.923
+Unencrypted,5,15.421
+Unencrypted,5,11.510
+Unencrypted,5,22.982
+Unencrypted,5,14.786
+Unencrypted,5,11.364
+Unencrypted,5,13.193
+Unencrypted,5,14.138
+Unencrypted,5,10.675
+Unencrypted,5,11.278
+Unencrypted,5,12.225
+Unencrypted,5,17.650
+Unencrypted,5,14.942
+Unencrypted,5,11.060
+Unencrypted,5,13.986
+Unencrypted,5,8.391
+Unencrypted,5,9.886
+Unencrypted,5,12.012
+Unencrypted,5,16.085
+Unencrypted,5,12.392
+Unencrypted,5,14.140
+Unencrypted,5,18.347
+Unencrypted,5,17.831
+Unencrypted,5,22.049
+Unencrypted,5,29.598
+Unencrypted,5,16.485
+Unencrypted,5,11.541
+Unencrypted,5,13.867
+Unencrypted,5,15.506
+Unencrypted,5,9.722
+Unencrypted,5,9.737
+Unencrypted,5,14.906
+Unencrypted,5,31.023
+Unencrypted,5,13.568
+Unencrypted,5,16.553
+Unencrypted,5,7.922
+Unencrypted,5,7.543
+AES-GCM encrypted,1,219.157
+AES-GCM encrypted,1,76.082
+AES-GCM encrypted,1,78.463
+AES-GCM encrypted,1,3.336
+AES-GCM encrypted,1,4.048
+AES-GCM encrypted,1,312.554
+AES-GCM encrypted,1,6.198
+AES-GCM encrypted,1,158.317
+AES-GCM encrypted,1,3.298
+AES-GCM encrypted,1,3.134
+AES-GCM encrypted,1,2.679
+AES-GCM encrypted,1,2.651
+AES-GCM encrypted,1,3.677
+AES-GCM encrypted,1,2.819
+AES-GCM encrypted,1,2.585
+AES-GCM encrypted,1,2.619
+AES-GCM encrypted,1,2.710
+AES-GCM encrypted,1,2.791
+AES-GCM encrypted,1,3.806
+AES-GCM encrypted,1,2.811
+AES-GCM encrypted,1,2.688
+AES-GCM encrypted,1,176.428
+AES-GCM encrypted,1,70.327
+AES-GCM encrypted,1,51.101
+AES-GCM encrypted,1,583.657
+AES-GCM encrypted,1,3.660
+AES-GCM encrypted,1,2.880
+AES-GCM encrypted,1,3.306
+AES-GCM encrypted,1,3.343
+AES-GCM encrypted,1,3.092
+AES-GCM encrypted,1,2.602
+AES-GCM encrypted,1,3.105
+AES-GCM encrypted,1,3.497
+AES-GCM encrypted,1,3.024
+AES-GCM encrypted,1,2.692
+AES-GCM encrypted,1,3.250
+AES-GCM encrypted,1,3.163
+AES-GCM encrypted,1,232.803
+AES-GCM encrypted,1,439.141
+AES-GCM encrypted,1,186.009
+AES-GCM encrypted,1,8.208
+AES-GCM encrypted,1,6.430
+AES-GCM encrypted,1,5.225
+AES-GCM encrypted,1,154.966
+AES-GCM encrypted,1,6.834
+AES-GCM encrypted,1,6.226
+AES-GCM encrypted,1,5.026
+AES-GCM encrypted,1,5.542
+AES-GCM encrypted,1,5.461
+AES-GCM encrypted,1,5.029
+AES-GCM encrypted,2,2.910
+AES-GCM encrypted,2,3.666
+AES-GCM encrypted,2,3.155
+AES-GCM encrypted,2,2.940
+AES-GCM encrypted,2,2.727
+AES-GCM encrypted,2,3.101
+AES-GCM encrypted,2,2.855
+AES-GCM encrypted,2,3.320
+AES-GCM encrypted,2,2.916
+AES-GCM encrypted,2,3.037
+AES-GCM encrypted,2,3.249
+AES-GCM encrypted,2,73.025
+AES-GCM encrypted,2,3.436
+AES-GCM encrypted,2,3.854
+AES-GCM encrypted,2,3.192
+AES-GCM encrypted,2,3.257
+AES-GCM encrypted,2,2.969
+AES-GCM encrypted,2,3.131
+AES-GCM encrypted,2,3.547
+AES-GCM encrypted,2,2.816
+AES-GCM encrypted,2,3.438
+AES-GCM encrypted,2,3.374
+AES-GCM encrypted,2,3.221
+AES-GCM encrypted,2,3.082
+AES-GCM encrypted,2,3.305
+AES-GCM encrypted,2,3.300
+AES-GCM encrypted,2,3.863
+AES-GCM encrypted,2,3.156
+AES-GCM encrypted,2,3.032
+AES-GCM encrypted,2,3.155
+AES-GCM encrypted,2,3.265
+AES-GCM encrypted,2,3.425
+AES-GCM encrypted,2,3.501
+AES-GCM encrypted,2,2.886
+AES-GCM encrypted,2,72.956
+AES-GCM encrypted,2,3.779
+AES-GCM encrypted,2,3.877
+AES-GCM encrypted,2,3.020
+AES-GCM encrypted,2,3.178
+AES-GCM encrypted,2,2.918
+AES-GCM encrypted,2,2.908
+AES-GCM encrypted,2,2.596
+AES-GCM encrypted,2,2.593
+AES-GCM encrypted,2,3.120
+AES-GCM encrypted,2,2.991
+AES-GCM encrypted,2,2.559
+AES-GCM encrypted,2,2.531
+AES-GCM encrypted,2,2.468
+AES-GCM encrypted,2,2.605
+AES-GCM encrypted,2,2.928
+AES-GCM encrypted,3,5.385
+AES-GCM encrypted,3,72.747
+AES-GCM encrypted,3,2.809
+AES-GCM encrypted,3,3.350
+AES-GCM encrypted,3,2.654
+AES-GCM encrypted,3,2.549
+AES-GCM encrypted,3,2.624
+AES-GCM encrypted,3,4.657
+AES-GCM encrypted,3,3.141
+AES-GCM encrypted,3,3.478
+AES-GCM encrypted,3,2.948
+AES-GCM encrypted,3,3.332
+AES-GCM encrypted,3,3.030
+AES-GCM encrypted,3,2.522
+AES-GCM encrypted,3,2.728
+AES-GCM encrypted,3,2.990
+AES-GCM encrypted,3,2.757
+AES-GCM encrypted,3,2.939
+AES-GCM encrypted,3,2.950
+AES-GCM encrypted,3,3.070
+AES-GCM encrypted,3,3.035
+AES-GCM encrypted,3,2.822
+AES-GCM encrypted,3,2.658
+AES-GCM encrypted,3,3.238
+AES-GCM encrypted,3,2.706
+AES-GCM encrypted,3,3.039
+AES-GCM encrypted,3,2.795
+AES-GCM encrypted,3,3.108
+AES-GCM encrypted,3,72.000
+AES-GCM encrypted,3,2.317
+AES-GCM encrypted,3,2.714
+AES-GCM encrypted,3,2.775
+AES-GCM encrypted,3,2.959
+AES-GCM encrypted,3,3.167
+AES-GCM encrypted,3,2.847
+AES-GCM encrypted,3,2.757
+AES-GCM encrypted,3,2.733
+AES-GCM encrypted,3,2.947
+AES-GCM encrypted,3,3.021
+AES-GCM encrypted,3,2.971
+AES-GCM encrypted,3,2.647
+AES-GCM encrypted,3,3.504
+AES-GCM encrypted,3,2.926
+AES-GCM encrypted,3,2.889
+AES-GCM encrypted,3,2.783
+AES-GCM encrypted,3,2.725
+AES-GCM encrypted,3,2.520
+AES-GCM encrypted,3,2.924
+AES-GCM encrypted,3,4.027
+AES-GCM encrypted,3,2.723
+AES-GCM encrypted,4,2.694
+AES-GCM encrypted,4,3.924
+AES-GCM encrypted,4,3.607
+AES-GCM encrypted,4,3.619
+AES-GCM encrypted,4,3.390
+AES-GCM encrypted,4,3.382
+AES-GCM encrypted,4,2.702
+AES-GCM encrypted,4,2.771
+AES-GCM encrypted,4,2.757
+AES-GCM encrypted,4,2.948
+AES-GCM encrypted,4,76.650
+AES-GCM encrypted,4,2.929
+AES-GCM encrypted,4,2.823
+AES-GCM encrypted,4,3.529
+AES-GCM encrypted,4,76.049
+AES-GCM encrypted,4,4.283
+AES-GCM encrypted,4,3.745
+AES-GCM encrypted,4,3.452
+AES-GCM encrypted,4,3.283
+AES-GCM encrypted,4,2.507
+AES-GCM encrypted,4,2.564
+AES-GCM encrypted,4,2.527
+AES-GCM encrypted,4,2.739
+AES-GCM encrypted,4,2.363
+AES-GCM encrypted,4,76.325
+AES-GCM encrypted,4,4.328
+AES-GCM encrypted,4,3.824
+AES-GCM encrypted,4,3.300
+AES-GCM encrypted,4,2.859
+AES-GCM encrypted,4,4.020
+AES-GCM encrypted,4,3.214
+AES-GCM encrypted,4,2.872
+AES-GCM encrypted,4,2.650
+AES-GCM encrypted,4,2.630
+AES-GCM encrypted,4,2.686
+AES-GCM encrypted,4,4.102
+AES-GCM encrypted,4,2.653
+AES-GCM encrypted,4,2.652
+AES-GCM encrypted,4,3.295
+AES-GCM encrypted,4,3.187
+AES-GCM encrypted,4,3.162
+AES-GCM encrypted,4,2.977
+AES-GCM encrypted,4,4.030
+AES-GCM encrypted,4,2.656
+AES-GCM encrypted,4,2.608
+AES-GCM encrypted,4,2.788
+AES-GCM encrypted,4,3.093
+AES-GCM encrypted,4,2.703
+AES-GCM encrypted,4,2.685
+AES-GCM encrypted,4,2.490
+AES-GCM encrypted,5,1.766
+AES-GCM encrypted,5,1.817
+AES-GCM encrypted,5,1.877
+AES-GCM encrypted,5,1.925
+AES-GCM encrypted,5,1.723
+AES-GCM encrypted,5,1.530
+AES-GCM encrypted,5,1.836
+AES-GCM encrypted,5,1.720
+AES-GCM encrypted,5,1.753
+AES-GCM encrypted,5,1.809
+AES-GCM encrypted,5,1.581
+AES-GCM encrypted,5,1.672
+AES-GCM encrypted,5,2.924
+AES-GCM encrypted,5,2.148
+AES-GCM encrypted,5,2.212
+AES-GCM encrypted,5,1.742
+AES-GCM encrypted,5,75.299
+AES-GCM encrypted,5,2.265
+AES-GCM encrypted,5,2.598
+AES-GCM encrypted,5,2.268
+AES-GCM encrypted,5,2.320
+AES-GCM encrypted,5,2.380
+AES-GCM encrypted,5,2.559
+AES-GCM encrypted,5,2.345
+AES-GCM encrypted,5,2.606
+AES-GCM encrypted,5,2.271
+AES-GCM encrypted,5,2.476
+AES-GCM encrypted,5,2.388
+AES-GCM encrypted,5,2.320
+AES-GCM encrypted,5,2.355
+AES-GCM encrypted,5,2.289
+AES-GCM encrypted,5,2.409
+AES-GCM encrypted,5,2.249
+AES-GCM encrypted,5,1.969
+AES-GCM encrypted,5,2.703
+AES-GCM encrypted,5,2.514
+AES-GCM encrypted,5,2.340
+AES-GCM encrypted,5,2.748
+AES-GCM encrypted,5,2.837
+AES-GCM encrypted,5,2.348
+AES-GCM encrypted,5,2.505
+AES-GCM encrypted,5,2.259
+AES-GCM encrypted,5,2.122
+AES-GCM encrypted,5,81.397
+AES-GCM encrypted,5,2.633
+AES-GCM encrypted,5,2.518
+AES-GCM encrypted,5,3.043
+AES-GCM encrypted,5,2.653
+AES-GCM encrypted,5,2.973
+AES-GCM encrypted,5,2.491

@@ -4,7 +4,7 @@ import { createMessage } from "./message.js";
 import * as p1 from "./protocol1.js";
 import * as p2 from "./protocol2.js";
 import { deriveKey, encrypt, decrypt } from "./crypto.js";
-import { validateUsername, hashPassword, verifyPassword, register, login } from "../auth/auth.js";
+import { validateUsername, hashPassword, verifyPassword, register, login, listUsers } from "../auth/auth.js";
 
 test("protocol 1 round trip", () =>{
     const m = createMessage({ type: "msg", id: "1", sender: "hala", receiver: "sara", body: "hi"});
@@ -87,4 +87,30 @@ test("wrong password rejected", async() => {
 test("unknown user rejected", async() => {
     const loginResult = await login("ghost", "secret123");    
     assert.deepStrictEqual(loginResult.error, "invalid username or password");    
+})
+
+test("listUsers includes registered user", async() => {
+    await register("user_d", "secret123");
+    const names = listUsers();
+    assert.ok(names.includes("user_d"));
+})
+
+const tricky = [
+  "مرحبا",
+  'say "hi"',
+  "{braces}",
+  "a|b|c",
+  "back\\slash",
+  "literal \\n and \\t",
+  "line1\nline2",
+];
+
+test("special characters survive both protocols", () => {
+    for(const body of tricky){
+        const m = createMessage({ type: "msg", id: "1", sender: "lama", receiver: "jana", body });
+        const r1 = p1.decode(p1.encode(m));
+        const r2 = p2.decode(p2.encode(m));
+        assert.strictEqual(r1.message.body, body);
+        assert.strictEqual(r2.message.body, body);
+    }
 })

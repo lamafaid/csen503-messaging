@@ -1,4 +1,4 @@
-export const TYPES = ["msg", "ack", "error"];
+export const TYPES = ["msg", "ack", "error", "join"];
 
 export function createMessage({ type, id, sender, receiver, body = ""}){
     return {type, id, sender, receiver, timestamp: Date.now(), body};
