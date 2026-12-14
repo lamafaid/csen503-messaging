@@ -77,6 +77,7 @@
         <button id="chat-search-button" aria-label="Search in this chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/></svg></button>
         <span id="encryption-chip" class="chip">Encrypted</span>
       </div>
+      <div id="vanish-bar" class="hidden">Vanish mode on. Messages disappear when you leave this chat. Swipe up to turn it off.</div>
       <div id="chat-search-bar" class="hidden">
         <input id="chat-search-input" type="text" placeholder="Search in this chat">
         <span id="chat-search-count"></span>
@@ -98,6 +99,10 @@
       </details>
       <div id="messages"></div>
       <div id="typing-indicator" class="hidden"><span></span><span></span><span></span></div>
+      <div id="swipe-ring" class="hidden">
+        <svg viewBox="0 0 44 44"><circle class="ring-bg" cx="22" cy="22" r="18"/><circle id="ring-fg" class="ring-fg" cx="22" cy="22" r="18"/></svg>
+        <span id="swipe-ring-label"></span>
+      </div>
       <div id="scroll-wrap">
         <button id="scroll-down" class="hidden" aria-label="Scroll to the latest message"><span id="scroll-badge" class="hidden"></span></button>
       </div>
@@ -127,14 +132,22 @@
         </div>
         <h2 id="group-info-name"></h2>
         <div id="group-info-count"></div>
-        <div class="sheet-buttons"><button id="pin-button" class="ghost">Pin chat</button></div>
+        <div class="sheet-buttons"><button id="pin-button" class="ghost">Pin chat</button><button id="vanish-button" class="ghost">Vanish mode</button></div>
         <div id="nickname-row">
           <input id="nickname-input" type="text" maxlength="24" placeholder="Nickname (only you see it)">
           <button id="nickname-save">Save</button>
         </div>
         <ul id="group-info-members"></ul>
+        <div id="media-section" class="hidden">
+          <div class="section-label">Photos and GIFs</div>
+          <div id="media-grid"></div>
+          <div class="section-label">Links</div>
+          <ul id="links-list"></ul>
+        </div>
       </div>
     </div>
+
+    <div id="desktop-empty"><div>Select a chat to start messaging</div></div>
 
     <div id="profile-sheet" class="hidden">
       <div class="sheet-header">
@@ -153,6 +166,7 @@
         <button id="mode-dark" class="mode">Dark</button>
         <button id="mode-light" class="mode">Light</button>
       </div>
+      <div class="sheet-buttons"><button id="starred-button" class="ghost">Starred messages</button></div>
     </div>
 
     <div id="banner" class="hidden">
@@ -168,6 +182,7 @@
         <div id="action-emojis"></div>
         <div id="action-buttons">
           <button id="action-reply">Reply</button>
+          <button id="action-star">Star</button>
           <button id="action-copy">Copy</button>
           <button id="action-edit">Edit</button>
           <button id="action-info-button">Info</button>
@@ -175,6 +190,21 @@
         </div>
         <div id="action-info" class="hidden"></div>
       </div>
+    </div>
+
+    <div id="emoji-panel" class="hidden">
+      <div id="emoji-box">
+        <div id="emoji-top"><span>Choose a reaction</span><button id="emoji-close" aria-label="Close">&times;</button></div>
+        <div id="emoji-grid"></div>
+      </div>
+    </div>
+
+    <div id="starred-sheet" class="hidden">
+      <div class="sheet-header">
+        <button id="starred-close" aria-label="Close"></button>
+        <h2>Starred messages</h2>
+      </div>
+      <ul id="starred-list"></ul>
     </div>
 
     <div id="gif-panel" class="hidden">
@@ -187,7 +217,6 @@
         <div id="gif-credit">Powered by GIPHY</div>
       </div>
     </div>
-
     <input id="image-input" type="file" accept="image/*" hidden>
     <div id="image-viewer" class="hidden"><img id="image-viewer-img" alt=""></div>
 

@@ -216,9 +216,15 @@ function renderChatList() {
     info.className = "info";
     const nameEl = document.createElement("div");
     nameEl.className = "name";
-    nameEl.textContent = (pinned[contactName] ? "📌 " : "") + displayName(contactName);
+    nameEl.textContent = displayName(contactName);
+    if (pinned[contactName]) {
+      nameEl.prepend(pinIcon());
+    }
+    if (vanishOn[contactName]) {
+      nameEl.appendChild(vanishRing());
+    }
     const log = chatLogs[contactName] || [];
-    const last = log[log.length - 1];
+    const last = lastReal(log);
 
     const preview = document.createElement("div");
     preview.className = "preview";
@@ -227,9 +233,9 @@ function renderChatList() {
       if (last.mine) {
         who = "You: ";
       } else if (contact.isGroup) {
-        who = displayName(last.sender) + ": ";
+        who = displayName(last.sender, contactName) + ": ";
       }
-      preview.textContent = who + last.text.replace(/\s+/g, " ");
+      preview.textContent = last.vanish ? who + "Vanish message" : who + last.text.replace(/\s+/g, " ");
     } else {
       preview.textContent = "No messages yet";
     }
@@ -271,8 +277,11 @@ function renderChatList() {
     }
     li.prepend(avatar);
 
+    const swipe = makeSwipeable(li, contactName);
     li.addEventListener("click", function () {
-      openChat(contactName);
+      if (swipe.allowClick()) {
+        openChat(contactName);
+      }
     });
     chatList.appendChild(li);
   });
@@ -295,7 +304,7 @@ function renderChatList() {
       const preview = document.createElement("div");
       preview.className = "preview";
       preview.textContent =
-        (hit.message.mine ? "You" : displayName(hit.message.sender || hit.key)) + ": " +
+        (hit.message.mine ? "You" : displayName(hit.message.sender || hit.key, hit.key)) + ": " +
         hit.message.text.replace(/\s+/g, " ");
       info.appendChild(nameEl);
       info.appendChild(preview);
@@ -368,6 +377,14 @@ function renderMessages() {
       messages.appendChild(line);
     }
 
+    if (message.system) {
+      const note = document.createElement("div");
+      note.className = "system-line";
+      note.textContent = message.text;
+      messages.appendChild(note);
+      return;
+    }
+
     const bubble = document.createElement("div");
     bubble.className = message.mine ? "bubble sent" : "bubble received";
     bubble.dataset.id = message.id;
@@ -380,7 +397,7 @@ function renderMessages() {
     if (showSender) {
       const who = document.createElement("div");
       who.className = "sender-name";
-      who.textContent = displayName(message.sender);
+      who.textContent = displayName(message.sender, currentContact);
       who.style.color = senderColor(message.sender);
       bubble.appendChild(who);
     }
@@ -399,10 +416,14 @@ function renderMessages() {
       bubble.appendChild(body);
     }
 
+    const card = buildLinkCard(message);
+    if (card) {
+      bubble.appendChild(card);
+    }
     const meta = document.createElement("div");
     meta.className = "msg-meta";
     const timeEl = document.createElement("span");
-    timeEl.textContent = (message.edited ? "edited " : "") + clockTime(when);
+    timeEl.textContent = (starred[message.id] ? "\u2605 " : "") + (message.edited ? "edited " : "") + clockTime(when);
     meta.appendChild(timeEl);
     if (message.mine) {
       const state = message.status === "sending" || message.status === "failed" ? message.status : "delivered";
@@ -442,7 +463,7 @@ function renderMessages() {
 
   messages.appendChild(typingIndicator);
 
-  if (stickNext || wasNear) {
+  if (stickNext || wasNear || Date.now() < pinBottomUntil) {
     awayCount = 0;
     messages.scrollTop = messages.scrollHeight;
     const line = messages.querySelector(".new-line");
@@ -463,6 +484,9 @@ function renderMessages() {
 }
 
 function openChat(contactName) {
+  if (currentContact && currentContact !== contactName) {
+    purgeVanish(currentContact);
+  }
   currentContact = contactName;
   const log = chatLogs[contactName] || [];
   newLineCount = Math.min(unread[contactName] || 0, log.length);
@@ -477,6 +501,7 @@ function openChat(contactName) {
   composeMode = null;
   showComposeBar();
   closeActionSheet();
+  updateVanishUI();
   chatTitle.textContent = displayName(contactName);
   setAvatar(chatAvatar, contactName);
 
@@ -572,7 +597,7 @@ function handleIncoming(msg) {
     return;
   }
   const parsed = splitReply(text);
-  chatLogs[key].push({ id: msg.id, text: parsed.text, image: parsed.image, reply: parsed.reply, mine: false, sender: msg.sender, time: Date.now() });
+  chatLogs[key].push({ id: msg.id, text: parsed.text, image: parsed.image, vanish: parsed.vanish, reply: parsed.reply, mine: false, sender: msg.sender, time: Date.now() });
 
   if (key === currentContact && !chatScreen.classList.contains("hidden")) {
     renderMessages();
@@ -761,8 +786,8 @@ sendButton.addEventListener("click", function () {
   const reply = composeMode && composeMode.kind === "reply"
     ? { id: composeMode.id, snippet: composeMode.snippet }
     : null;
-  const plain = reply ? "~~re~~" + reply.id + "~~" + reply.snippet + "~~" + text : text;
-  chatLogs[currentContact].push({ id: id, text: text, reply: reply, status: "sending", mine: true, sender: myName, time: Date.now() });
+  const plain = wrapOut(reply ? "~~re~~" + reply.id + "~~" + reply.snippet + "~~" + text : text, currentContact);
+  chatLogs[currentContact].push({ id: id, text: text, reply: reply, vanish: !!vanishOn[currentContact], status: "sending", mine: true, sender: myName, time: Date.now() });
   composeMode = null;
   showComposeBar();
   sendToServer({
@@ -773,7 +798,7 @@ sendButton.addEventListener("click", function () {
     timestamp: Date.now(),
     body: cryptoKey ? cryptoModule.encrypt(cryptoKey, plain) : plain,
   });
-  stickNext = true;
+  pinBottom();
   renderMessages();
 
   messageInput.value = "";
@@ -850,7 +875,7 @@ function buildMemberPicker() {
     .forEach(function (c) {
       const chip = document.createElement("button");
       chip.className = "member-chip";
-      chip.textContent = displayName(c.name);
+      chip.textContent = displayName(c.name, "");
       chip.dataset.name = c.name;
       chip.addEventListener("click", function () {
         chip.classList.toggle("selected");
@@ -980,6 +1005,7 @@ backButton.addEventListener("click", function () {
   composeMode = null;
   showComposeBar();
   closeActionSheet();
+  purgeVanish(currentContact);
   renderChatList();
   chatScreen.classList.add("hidden");
   chatListScreen.classList.remove("hidden");
@@ -1002,7 +1028,7 @@ function updateSubtitle() {
   });
   const subtitle = document.getElementById("chat-subtitle");
   if (contact && contact.isGroup && contact.members) {
-    subtitle.textContent = contact.members.map(displayName).concat("You").join(", ");
+    subtitle.textContent = contact.members.map(function (n) { return displayName(n, currentContact); }).concat("You").join(", ");
   } else {
     subtitle.textContent = "";
   }
@@ -1042,6 +1068,7 @@ function closeGroupInfo() {
   document.getElementById("group-info").classList.add("hidden");
 }
 
+let infoChat = ""; // the chat the info sheet belongs to (nicknames only live inside one chat)
 let infoTarget = ""; // whose info sheet is open: the chat itself, or a member picked from its list
 
 // Redraw everything that shows names or pictures after a nickname / picture / theme change.
@@ -1055,17 +1082,19 @@ function refreshProfileViews() {
   }
 }
 
-function openInfo(name) {
+function openInfo(name, chat) {
   if (!name) {
     return;
   }
   infoTarget = name;
+  infoChat = chat === undefined ? name : chat;
   const contact = contacts.find(function (c) { return c.name === name; });
   const isGroup = !!(contact && contact.isGroup);
   setAvatar(document.getElementById("group-info-avatar"), name);
-  document.getElementById("group-info-name").textContent = displayName(name);
-  document.getElementById("nickname-input").value = nicknames[name] || "";
+  document.getElementById("group-info-name").textContent = displayName(name, infoChat);
+  document.getElementById("nickname-input").value = nicknames[nickKey(name, infoChat)] || "";
   document.getElementById("pin-button").textContent = pinned[name] ? "Unpin chat" : "Pin chat";
+  document.getElementById("vanish-button").textContent = vanishOn[name] ? "Vanish mode: on" : "Vanish mode";
   document.getElementById("pin-button").classList.toggle("hidden", !contacts.some(function (c) { return c.name === name; }));
   const list = document.getElementById("group-info-members");
   list.innerHTML = "";
@@ -1084,17 +1113,24 @@ function openInfo(name) {
       setAvatar(av, p.name);
       const nm = document.createElement("div");
       nm.className = "name";
-      nm.textContent = p.you ? displayName(p.name) + " (you)" : displayName(p.name);
+      nm.textContent = p.you ? displayName(p.name, "") + " (you)" : displayName(p.name, contact.name);
       li.appendChild(av);
       li.appendChild(nm);
       if (!p.you) {
         li.classList.add("tappable");
-        li.addEventListener("click", function () { openInfo(p.name); }); // tap a member to give a nickname
+        li.addEventListener("click", function () { openInfo(p.name, contact.name); }); // tap a member to give a nickname
       }
       list.appendChild(li);
     });
   } else {
     count.textContent = "@" + name;
+  }
+  const own = infoChat === name; // the chat's own sheet (not a member picked from a group)
+  document.getElementById("pin-button").parentElement.classList.toggle("hidden", !own);
+  if (own) {
+    fillMedia(name);
+  } else {
+    document.getElementById("media-section").classList.add("hidden");
   }
   document.getElementById("group-info").classList.remove("hidden");
 }
@@ -1105,10 +1141,11 @@ document.getElementById("chat-title-box").addEventListener("click", function () 
 document.getElementById("group-info-close").addEventListener("click", closeGroupInfo);
 
 document.getElementById("nickname-save").addEventListener("click", function () {
-  setNickname(infoTarget, document.getElementById("nickname-input").value);
+  setNickname(infoTarget, document.getElementById("nickname-input").value, infoChat);
   refreshProfileViews();
-  const keep = infoTarget;
-  openInfo(keep);
+  const keepTarget = infoTarget;
+  const keepChat = infoChat;
+  openInfo(keepTarget, keepChat);
   const btn = document.getElementById("nickname-save");
   btn.textContent = "Saved";
   setTimeout(function () { btn.textContent = "Save"; }, 1200);
@@ -1124,14 +1161,14 @@ document.getElementById("info-photo-button").addEventListener("click", function 
   pickPhoto(function (picture) {
     setPhoto(infoTarget, picture);
     refreshProfileViews();
-    openInfo(infoTarget);
+    openInfo(infoTarget, infoChat);
   });
 });
 
 document.getElementById("info-photo-remove").addEventListener("click", function () {
   setPhoto(infoTarget, null);
   refreshProfileViews();
-  openInfo(infoTarget);
+  openInfo(infoTarget, infoChat);
 });
 
 // ---------- my profile: picture and color theme ----------
@@ -1364,11 +1401,14 @@ async function loadHistory() {
         applyPhotoNotice(m.sender, text);
         return;
       }
-      if (applyHidden(key, m.sender, text)) {
+      if (text.startsWith(VAN_PREFIX)) {
+        return; // vanish messages never come back from history
+      }
+      if (applyHidden(key, m.sender, text, true)) {
         return;
       }
       const parsed = splitReply(text);
-      chatLogs[key].push({ id: m.id, text: parsed.text, image: parsed.image, reply: parsed.reply, mine: mine, sender: m.sender, time: m.timestamp, status: "delivered" });
+      chatLogs[key].push({ id: m.id, text: parsed.text, image: parsed.image, vanish: parsed.vanish, reply: parsed.reply, mine: mine, sender: m.sender, time: m.timestamp, status: "delivered" });
       if (!contacts.some(function (c) { return c.name === key; })) {
         contacts.push({ name: key, isGroup: !!m.isGroup, members: [] });
       }

@@ -12,6 +12,7 @@ const THEMES = [
 
 let nicknames = {}; // username -> nickname I gave them
 let photos = {};    // username -> picture I chose on this device (my own one is shared with others)
+let starred = {};   // message id -> {chat, text, sender, time} (messages I starred)
 let pinned = {};    // chat name -> true (chats I pinned to the top)
 let sharedPhotos = {}; // username -> picture that person shared with me
 
@@ -60,13 +61,20 @@ showTheme(currentTheme().theme, currentTheme().mode);
 function loadProfile(user) {
   const saved = readStore("chat-profile:" + user) || {};
   nicknames = saved.nicknames || {};
+  Object.keys(nicknames).forEach(function (k) {
+    if (!k.includes("|")) { // older saves: a nickname belonged to that person's own chat
+      nicknames[k + "|" + k] = nicknames[k];
+      delete nicknames[k];
+    }
+  });
   photos = saved.photos || {};
   sharedPhotos = saved.shared || {};
   pinned = saved.pinned || {};
+  starred = saved.starred || {};
 }
 
 function saveProfile() {
-  writeStore("chat-profile:" + myName, { nicknames: nicknames, photos: photos, shared: sharedPhotos, pinned: pinned });
+  writeStore("chat-profile:" + myName, { nicknames: nicknames, photos: photos, shared: sharedPhotos, pinned: pinned, starred: starred });
 }
 
 function clearProfile() {
@@ -74,10 +82,27 @@ function clearProfile() {
   photos = {};
   sharedPhotos = {};
   pinned = {};
+  starred = {};
 }
 
-function displayName(name) {
-  return nicknames[name] || name;
+// A nickname only exists inside one chat: key = "<chat>|<person>".
+// displayName("Farah") = how that person shows in her own chat. displayName("Farah", "Team") = inside the group "Team".
+// displayName("Farah", "") = no chat context, the real name.
+function nickKey(name, chat) {
+  return (chat === undefined ? name : chat) + "|" + name;
+}
+
+function displayName(name, chat) {
+  return nicknames[nickKey(name, chat)] || name;
+}
+
+function toggleStar(message, chat) {
+  if (starred[message.id]) {
+    delete starred[message.id];
+  } else {
+    starred[message.id] = { chat: chat, text: message.text, sender: message.sender || "", mine: !!message.mine, time: message.time || Date.now() };
+  }
+  saveProfile();
 }
 
 function togglePin(name) {
@@ -89,12 +114,13 @@ function togglePin(name) {
   saveProfile();
 }
 
-function setNickname(name, nick) {
+function setNickname(name, nick, chat) {
   const clean = nick.trim();
+  const key = nickKey(name, chat);
   if (clean === "" || clean === name) {
-    delete nicknames[name];
+    delete nicknames[key];
   } else {
-    nicknames[name] = clean;
+    nicknames[key] = clean;
   }
   saveProfile();
 }
