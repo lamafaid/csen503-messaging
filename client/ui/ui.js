@@ -23,17 +23,34 @@ let newLineIndex = -1;  // where the "new messages" line goes (index in the chat
 let newLineCount = 0;
 let awayCount = 0;      // messages that arrived while you were scrolled up
 let lastCount = 0;
+let listEnter = false;  // rows of the chat list fade in one after the other (first draw, tab change)
+let seenIds = {};       // message ids already drawn in the open chat (only new ones pop in)
+let renderedFor = "";   // the chat that seenIds belongs to
+const shownUnread = {}; // unread count last drawn per chat (a badge bounces when it grows)
 
 // Hidden "group created" message: carries the member list so every member's page
 // can create the group (with all names) right away. It is never shown as a bubble.
 const GROUP_PREFIX = "~~group~~";
 
-function applyGroupNotice(groupName, text) {
+function isAddingMe(text) {
+  const m = GADD_RE.exec(text);
+  return !!m && m[1].split(",").includes(myName);
+}
+
+function markFresh(name) {
+  fresh[name] = Date.now();
+  saveProfile();
+}
+
+function applyGroupNotice(groupName, text, live) {
   const names = text.slice(GROUP_PREFIX.length).split(",").filter(Boolean);
   let group = contacts.find(function (c) { return c.isGroup && c.name === groupName; });
   if (!group) {
     group = { name: groupName, isGroup: true, members: [] };
     contacts.push(group);
+    if (live) {
+      markFresh(groupName); // somebody just added me to a new group
+    }
   }
   if (!group.members) {
     group.members = [];
@@ -120,6 +137,30 @@ function applyPhotoNotice(sender, text) {
   setSharedPhoto(sender, picture);
 }
 
+// A group's picture: sent to the whole group as a hidden message, so every member sees the same one.
+// (empty picture = the picture was removed). The newest one wins, also when it comes back from history.
+const GPIC_PREFIX = "~~gpic~~";
+
+function sendGroupPhoto(groupName) {
+  const picture = photos[groupName] || "";
+  const payload = picture.startsWith(JPEG_HEAD) ? picture.slice(JPEG_HEAD.length) : "";
+  const notice = GPIC_PREFIX + payload;
+  sendToServer({
+    type: "msg",
+    id: myName + "-gpic-" + groupName + "-" + Date.now().toString(36),
+    sender: myName,
+    receiver: groupName,
+    timestamp: Date.now(),
+    body: cryptoKey ? cryptoModule.encrypt(cryptoKey, notice) : notice,
+  });
+}
+
+function applyGroupPhotoNotice(groupName, text) {
+  const payload = text.slice(GPIC_PREFIX.length);
+  delete photos[groupName]; // the group's shared picture replaces any local one
+  setSharedPhoto(groupName, payload ? JPEG_HEAD + payload : "");
+}
+
 // Acks can arrive hundreds at a time (test button), so redraw at most once per moment.
 let renderQueued = false;
 function scheduleRender() {
@@ -146,6 +187,7 @@ function updateScrollButton() {
 }
 
 function autosizeInput() {
+  sendButton.classList.toggle("ready", messageInput.value.trim() !== ""); // the send button lights up when there is text
   messageInput.style.height = "auto";
   if (messageInput.value !== "" && messageInput.offsetParent !== null) {
     messageInput.style.height = Math.min(messageInput.scrollHeight + 2, 120) + "px";
@@ -162,6 +204,7 @@ function clockTime(ts) {
 const TICKS = {
   sending: '<svg viewBox="0 0 18 12"><path d="M2 6.5 5.5 10 14 2"/></svg>',
   delivered: '<svg viewBox="0 0 18 12"><path d="M1.5 6.5 5 10 12.5 2"/><path d="M8 9.2 9 10 16.5 2"/></svg>',
+  seen: '<svg viewBox="0 0 18 12"><path d="M1.5 6.5 5 10 12.5 2"/><path d="M8 9.2 9 10 16.5 2"/></svg>',
   failed: '<svg viewBox="0 0 18 12"><circle cx="9" cy="6" r="5"/><path d="M9 3.5v3M9 8.6v.1"/></svg>',
 };
 
@@ -186,6 +229,9 @@ function renderChatList() {
   chatList.innerHTML = "";
 
   const visible = contacts.filter(function (contact) {
+    if (leftGroups[contact.name]) {
+      return false; // groups I left are gone from the list
+    }
     const wanted = searchText.toLowerCase();
     const matchesSearch =
       contact.name.toLowerCase().startsWith(wanted) ||
@@ -201,16 +247,25 @@ function renderChatList() {
     const log = chatLogs[contact.name] || [];
     return log.length ? log[log.length - 1].time : 0;
   }
+  // newest first: a chat counts as new from the moment it appeared (new group / new person) until its last message is newer
+  function sortTime(contact) {
+    return Math.max(lastTime(contact), fresh[contact.name] || 0);
+  }
   visible.sort(function (a, b) {
     if (!!pinned[a.name] !== !!pinned[b.name]) {
-      return pinned[a.name] ? -1 : 1; // pinned chats first
+      return pinned[a.name] ? -1 : 1; // pinned chats stay on top
     }
-    return lastTime(b) - lastTime(a);
+    return sortTime(b) - sortTime(a);
   });
 
-  visible.forEach(function (contact) {
+  visible.forEach(function (contact, rowIndex) {
     const contactName = contact.name;
     const li = document.createElement("li");
+    li.dataset.chat = contactName;
+    if (listEnter) {
+      li.classList.add("enter");
+      li.style.setProperty("--i", Math.min(rowIndex, 12));
+    }
 
     const info = document.createElement("div");
     info.className = "info";
@@ -222,6 +277,18 @@ function renderChatList() {
     }
     if (vanishOn[contactName]) {
       nameEl.appendChild(vanishRing());
+    }
+    if (muted[contactName]) {
+      const bell = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      bell.setAttribute("class", "i mute-icon");
+      bell.innerHTML = '<use href="#i-bell-off"/>';
+      nameEl.appendChild(bell);
+    }
+    if (fresh[contactName]) {
+      const tag = document.createElement("span");
+      tag.className = "new-tag";
+      tag.textContent = "New";
+      nameEl.appendChild(tag);
     }
     const log = chatLogs[contactName] || [];
     const last = lastReal(log);
@@ -260,12 +327,23 @@ function renderChatList() {
       meta.appendChild(time);
     }
 
+    if (mentioned[contactName]) {
+      const at = document.createElement("span");
+      at.className = "badge mention-badge";
+      at.textContent = "@";
+      meta.appendChild(at);
+    }
     if (unread[contactName] > 0) {
       const badge = document.createElement("span");
       badge.className = "badge";
       badge.textContent = unread[contactName];
+      if (muted[contactName]) { badge.classList.add("muted"); }
+      if (unread[contactName] > (shownUnread[contactName] || 0) && !listEnter) {
+        badge.classList.add("bump");
+      }
       meta.appendChild(badge);
     }
+    shownUnread[contactName] = unread[contactName] || 0;
 
     li.appendChild(meta);
 
@@ -273,18 +351,24 @@ function renderChatList() {
     avatar.className = "avatar";
     setAvatar(avatar, contactName);
     if (!contact.isGroup && isActive(contactName)) {
-      avatar.classList.add("active-dot"); // sent me something in the last 5 minutes
+      avatar.classList.add("active-dot"); // online now
     }
     li.prepend(avatar);
 
     const swipe = makeSwipeable(li, contactName);
+    if (contactName === currentContact && !chatScreen.classList.contains("hidden")) {
+      li.classList.add("active-chat");
+    }
     li.addEventListener("click", function () {
       if (swipe.allowClick()) {
         openChat(contactName);
       }
     });
+    addRowExtras(li, contactName);
     chatList.appendChild(li);
   });
+  listEnter = false;
+  updateTabBadge();
 
   // search across all chats: also list messages that contain the search text
   const hits = findMessageHits(searchText);
@@ -325,9 +409,9 @@ function renderChatList() {
     if (searchText !== "") {
       empty.textContent = "No chats match your search";
     } else if (currentTab === "Groups") {
-      empty.textContent = "No groups yet. Tap New group to create one.";
+      empty.textContent = "No groups yet. Tap the pencil button, then New group.";
     } else {
-      empty.textContent = "No chats yet. Type a username above to start one.";
+      empty.textContent = "No chats yet. Tap the pencil button to start one.";
     }
     empty.classList.remove("hidden");
   } else {
@@ -349,6 +433,12 @@ function senderColor(name) {
 
 function renderMessages() {
   updateSubtitle();
+  updatePinBar();
+  const animateNew = renderedFor === currentContact; // opening a chat does not pop every bubble
+  if (!animateNew) {
+    seenIds = {};
+    renderedFor = currentContact;
+  }
   const wasNear = isNearBottom();
   const keepScroll = messages.scrollTop;
   messages.innerHTML = "";
@@ -388,10 +478,14 @@ function renderMessages() {
     const bubble = document.createElement("div");
     bubble.className = message.mine ? "bubble sent" : "bubble received";
     bubble.dataset.id = message.id;
-    bubble.addEventListener("click", function () { openActions(message); });
-    if (index === log.length - 1) {
+    if (message.deleted) {
+      bubble.classList.add("deleted"); // "This message was deleted"
+    }
+    attachBubbleActions(bubble, message);
+    if (animateNew && !seenIds[message.id]) {
       bubble.classList.add("pop");
     }
+    seenIds[message.id] = true;
 
     const showSender = !message.mine && inGroup;
     if (showSender) {
@@ -402,17 +496,24 @@ function renderMessages() {
       bubble.appendChild(who);
     }
 
+    if (message.forwarded) {
+      const fw = document.createElement("div");
+      fw.className = "forwarded";
+      fw.textContent = "\u21AA Forwarded";
+      bubble.appendChild(fw);
+    }
     const quote = buildQuote(message);
     if (quote) {
       bubble.appendChild(quote);
     }
     const picture = buildImage(message);
-    if (picture) {
-      bubble.appendChild(picture);
+    const pollCard = buildPoll(message);
+    if (picture || pollCard) {
+      bubble.appendChild(picture || pollCard);
     } else {
       const body = document.createElement("div");
       body.className = "body-text";
-      body.textContent = message.text;
+      renderBodyText(body, message);
       bubble.appendChild(body);
     }
 
@@ -426,7 +527,7 @@ function renderMessages() {
     timeEl.textContent = (starred[message.id] ? "\u2605 " : "") + (message.edited ? "edited " : "") + clockTime(when);
     meta.appendChild(timeEl);
     if (message.mine) {
-      const state = message.status === "sending" || message.status === "failed" ? message.status : "delivered";
+      const state = message.status === "sending" || message.status === "failed" ? message.status : (message.seen ? "seen" : "delivered");
       const tickEl = document.createElement("span");
       tickEl.className = "tick " + state;
       tickEl.innerHTML = TICKS[state];
@@ -492,6 +593,12 @@ function openChat(contactName) {
   newLineCount = Math.min(unread[contactName] || 0, log.length);
   newLineIndex = newLineCount > 0 ? log.length - newLineCount : -1;
   unread[contactName] = 0;
+  delete mentioned[contactName];
+  if (fresh[contactName]) {
+    delete fresh[contactName]; // seen now: no longer "New"
+    saveProfile();
+  }
+  hideMentionList();
   stickNext = true;
   jumpToLine = true;
   lastCount = log.length;
@@ -504,12 +611,16 @@ function openChat(contactName) {
   updateVanishUI();
   chatTitle.textContent = displayName(contactName);
   setAvatar(chatAvatar, contactName);
+  applyWallpaper(); // this chat's own wallpaper, or my default one
+  closeChatTools();
 
   chatListScreen.classList.add("hidden");
   chatScreen.classList.remove("hidden");
   messageInput.value = drafts[contactName] || "";
   autosizeInput();
   renderMessages();
+  renderChatList(); // highlights the open chat on a laptop
+  sendSeen(contactName);
 }
 
 function setTyping(on) {
@@ -562,6 +673,8 @@ function handleIncoming(msg) {
   if (!group && msg.receiver !== myName) {
     group = { name: msg.receiver, isGroup: true, members: [] };
     contacts.push(group);
+    markFresh(msg.receiver); // a group I did not know about yet: show it on top as "New"
+    delete chatWalls[msg.receiver]; // a new group starts with my default wallpaper
   }
   if (group && !group.members.includes(msg.sender)) {
     group.members.push(msg.sender);
@@ -584,8 +697,16 @@ function handleIncoming(msg) {
   if (cryptoKey) {
     text = cryptoModule.decrypt(cryptoKey, msg.body) || "[could not decrypt]";
   }
+  if (leftGroups[key] && !isAddingMe(text)) {
+    return; // I left this group: ignore everything except being added back
+  }
   if (text.startsWith(GROUP_PREFIX)) {
-    applyGroupNotice(msg.receiver, text);
+    applyGroupNotice(msg.receiver, text, true);
+    return;
+  }
+  if (text.startsWith(GPIC_PREFIX)) {
+    applyGroupPhotoNotice(msg.receiver, text);
+    refreshProfileViews();
     return;
   }
   if (text.startsWith(PFP_PREFIX)) {
@@ -593,18 +714,30 @@ function handleIncoming(msg) {
     refreshProfileViews();
     return;
   }
-  if (applyHidden(key, msg.sender, text)) {
+  if (applyHidden(key, msg.sender, text, false, msg.timestamp)) {
     return;
   }
   const parsed = splitReply(text);
-  chatLogs[key].push({ id: msg.id, text: parsed.text, image: parsed.image, vanish: parsed.vanish, reply: parsed.reply, mine: false, sender: msg.sender, time: Date.now() });
+  if (deletedIds[msg.id]) {
+    return;
+  }
+  chatLogs[key].push({ id: msg.id, text: parsed.text, image: parsed.image, poll: parsed.poll, votes: parsed.poll ? {} : undefined, forwarded: parsed.forwarded, vanish: parsed.vanish, reply: parsed.reply, mine: false, sender: msg.sender, time: Date.now() });
+  flagIfDeleted(chatLogs[key][chatLogs[key].length - 1]); // the delete may have arrived first
 
   if (key === currentContact && !chatScreen.classList.contains("hidden")) {
     renderMessages();
   } else {
     unread[key] = (unread[key] || 0) + 1;
+    if (parsed.text.includes("@" + myName)) {
+      mentioned[key] = true;
+    }
     renderChatList();
-    showBanner(key, msg.sender, parsed.text);
+    if (!muted[key]) {
+      showBanner(key, msg.sender, parsed.text);
+    }
+  }
+  if (key === currentContact) {
+    sendSeen(key); // she is looking at the chat: tell the other person it was read
   }
 }
 
@@ -612,6 +745,7 @@ function showLoginError(text) {
   const el = document.getElementById("login-error");
   el.textContent = text;
   el.classList.remove("ok");
+  if (text) { shakeCard("login-screen"); }
 }
 
 async function startSession(isRegister) {
@@ -651,7 +785,9 @@ async function startSession(isRegister) {
   document.getElementById("encryption-chip").textContent = cryptoKey ? "Encrypted" : "Not encrypted";
   document.getElementById("encryption-chip").classList.toggle("off", !cryptoKey);
   connect();
-  welcomeText.textContent = "Messages";
+  welcomeText.textContent = "Chats";
+  showSkeleton();
+  listEnter = true;
   renderChatList();
   loginScreen.classList.add("hidden");
   chatListScreen.classList.remove("hidden");
@@ -663,6 +799,7 @@ button.addEventListener("click", function () {
 
 function showRegisterError(text) {
   document.getElementById("register-error").textContent = text;
+  if (text) { shakeCard("register-screen"); }
 }
 
 document.getElementById("register-button").addEventListener("click", function () {
@@ -721,6 +858,8 @@ document.querySelectorAll(".eye").forEach(function (eye) {
 
 // Log out: close the connection for good and clear everything about this user.
 document.getElementById("logout-button").addEventListener("click", function () {
+  closeAllSheets();
+  hideSkeleton(true);
   const old = socket;
   socket = null; // so the close handler does not try to reconnect
   if (old) {
@@ -729,6 +868,12 @@ document.getElementById("logout-button").addEventListener("click", function () {
   clearProfile();
   photoSentTo = {};
   photoStamp = "0";
+  resetPresence();
+  Object.keys(chatPins).forEach(function (k) { delete chatPins[k]; });
+  Object.keys(seenSent).forEach(function (k) { delete seenSent[k]; });
+  endAddMode();
+  Object.keys(lastActive).forEach(function (k) { delete lastActive[k]; });
+  Object.keys(deletedAll).forEach(function (k) { delete deletedAll[k]; });
   myName = "";
   authToken = "";
   cryptoKey = null;
@@ -839,6 +984,7 @@ document.querySelectorAll(".tab").forEach(function (tab) {
       t.classList.remove("active");
     });
     tab.classList.add("active");
+    listEnter = true;
     renderChatList();
   });
 });
@@ -891,30 +1037,50 @@ document.getElementById("new-group-button").addEventListener("click", function (
 });
 
 document.getElementById("cancel-group-button").addEventListener("click", function () {
+  const wasAdding = !!addingTo;
+  endAddMode();
   newGroupScreen.classList.add("hidden");
-  chatListScreen.classList.remove("hidden");
+  if (!wasAdding) {
+    chatListScreen.classList.remove("hidden");
+  }
 });
 
 document.getElementById("create-group-button").addEventListener("click", function () {
+  if (addingTo) {
+    const picked = Array.from(memberPicker.querySelectorAll(".member-chip.selected")).map(function (el) { return el.dataset.name; });
+    if (picked.length === 0) {
+      toast("Pick at least one person");
+      return;
+    }
+    const target = addingTo;
+    endAddMode();
+    newGroupScreen.classList.add("hidden");
+    addMembersToGroup(target, picked);
+    openInfo(target);
+    return;
+  }
   const groupName = document.getElementById("group-name-input").value.trim();
   const members = Array.from(memberPicker.querySelectorAll(".member-chip.selected"))
     .map(function (el) { return el.dataset.name; });
 
   if (groupName === "") {
-    alert("Please enter a group name");
+    toast("Please enter a group name");
     return;
   }
   if (groupName.includes("|")) {
-    alert("Group name cannot contain |");
+    toast("Group name cannot contain |");
     return;
   }
   if (members.length === 0) {
-    alert("Pick at least one member");
+    toast("Pick at least one member");
     return;
   }
 
   contacts.push({ name: groupName, isGroup: true, members: members });
-    joinGroup(groupName, members);
+  delete chatWalls[groupName]; // a new group starts with my default wallpaper
+  delete leftGroups[groupName];
+  markFresh(groupName);
+  joinGroup(groupName, members);
   sendGroupNotice(groupName, members);
   document.getElementById("group-name-input").value = "";
   newGroupScreen.classList.add("hidden");
@@ -1012,6 +1178,9 @@ backButton.addEventListener("click", function () {
 });
 
 function joinGroup(name, members) {
+  if (leftGroups[name]) {
+    return; // I left this group: do not join it again
+  }
   sendToServer({
     type: "join",
     id: myName + "-join-" + name + "-" + Date.now(),
@@ -1029,8 +1198,11 @@ function updateSubtitle() {
   const subtitle = document.getElementById("chat-subtitle");
   if (contact && contact.isGroup && contact.members) {
     subtitle.textContent = contact.members.map(function (n) { return displayName(n, currentContact); }).concat("You").join(", ");
+    subtitle.classList.remove("is-online");
   } else {
-    subtitle.textContent = "";
+    const text = contact ? presenceText(currentContact) : "";
+    subtitle.textContent = text;
+    subtitle.classList.toggle("is-online", text === "Online");
   }
 }
 
@@ -1125,13 +1297,18 @@ function openInfo(name, chat) {
   } else {
     count.textContent = "@" + name;
   }
+  document.getElementById("mute-button").textContent = muted[name] ? "Unmute chat" : "Mute chat";
+  document.getElementById("info-photo-hint").textContent = isGroup ? "A new group picture is shown to everyone in the group." : "Only you see this picture.";
   const own = infoChat === name; // the chat's own sheet (not a member picked from a group)
   document.getElementById("pin-button").parentElement.classList.toggle("hidden", !own);
+  document.getElementById("chat-wall-section").classList.toggle("hidden", !own);
   if (own) {
     fillMedia(name);
+    drawChatWallpaperOptions(name);
   } else {
     document.getElementById("media-section").classList.add("hidden");
   }
+  refreshGroupDetails(name, own && isGroup);
   document.getElementById("group-info").classList.remove("hidden");
 }
 
@@ -1157,23 +1334,39 @@ document.getElementById("pin-button").addEventListener("click", function () {
   renderChatList();
 });
 
-document.getElementById("info-photo-button").addEventListener("click", function () {
-  pickPhoto(function (picture) {
+function isGroupName(name) {
+  return contacts.some(function (c) { return c.name === name && c.isGroup; });
+}
+
+// Changing a group's picture changes it for every member; for a person it is only my own view of them.
+function changeInfoPhoto(picture) {
+  if (isGroupName(infoTarget)) {
+    delete sharedPhotos[infoTarget];
     setPhoto(infoTarget, picture);
-    refreshProfileViews();
-    openInfo(infoTarget, infoChat);
-  });
+    sendGroupPhoto(infoTarget);
+    toast(picture ? "Group picture changed for everyone" : "Group picture removed for everyone");
+  } else {
+    setPhoto(infoTarget, picture);
+  }
+  refreshProfileViews();
+  openInfo(infoTarget, infoChat);
+}
+
+document.getElementById("info-photo-button").addEventListener("click", function () {
+  pickPhoto(changeInfoPhoto);
 });
 
 document.getElementById("info-photo-remove").addEventListener("click", function () {
-  setPhoto(infoTarget, null);
-  refreshProfileViews();
-  openInfo(infoTarget, infoChat);
+  if (isGroupName(infoTarget)) {
+    delete sharedPhotos[infoTarget];
+  }
+  changeInfoPhoto(null);
 });
 
 // ---------- my profile: picture and color theme ----------
 
 function drawProfileSheet() {
+  drawWallpaperOptions();
   setAvatar(document.getElementById("profile-avatar"), myName);
   document.getElementById("profile-name").textContent = myName;
   const now = currentTheme();
@@ -1347,6 +1540,7 @@ async function loadUsers() {
   if (!authToken) {
     return;
   }
+  loadOnline(); // who is connected right now (see extras.js)
   try {
     const res = await fetch(apiBase() + "/api/users?token=" + encodeURIComponent(authToken));
     if (!res.ok) {
@@ -1354,13 +1548,28 @@ async function loadUsers() {
     }
     const data = await res.json();
     let added = false;
+    const firstTime = knownUsers.length === 0; // the very first list is just the starting point: nobody in it is "new"
+    let learned = false;
     (data.users || []).forEach(function (name) {
-      if (name !== myName && !contacts.some(function (c) { return c.name === name; })) {
+      if (name === myName) {
+        return;
+      }
+      if (!knownUsers.includes(name)) {
+        knownUsers.push(name);
+        learned = true;
+        if (!firstTime && !chatLogs[name]) {
+          fresh[name] = Date.now(); // somebody who registered after I last looked
+        }
+      }
+      if (!contacts.some(function (c) { return c.name === name; })) {
         contacts.push({ name: name, isGroup: false });
         added = true;
       }
     });
-    if (added) {
+    if (learned) {
+      saveProfile();
+    }
+    if (added || learned) {
       renderChatList();
     }
     sendMyPhoto();
@@ -1393,8 +1602,15 @@ async function loadHistory() {
       if (cryptoKey) {
         text = cryptoModule.decrypt(cryptoKey, m.body) || "[could not decrypt]";
       }
+      if (leftGroups[key] && !isAddingMe(text)) {
+        return;
+      }
       if (text.startsWith(GROUP_PREFIX)) {
         applyGroupNotice(m.receiver, text);
+        return;
+      }
+      if (text.startsWith(GPIC_PREFIX)) {
+        applyGroupPhotoNotice(m.receiver, text);
         return;
       }
       if (text.startsWith(PFP_PREFIX)) {
@@ -1404,11 +1620,15 @@ async function loadHistory() {
       if (text.startsWith(VAN_PREFIX)) {
         return; // vanish messages never come back from history
       }
-      if (applyHidden(key, m.sender, text, true)) {
+      if (applyHidden(key, m.sender, text, true, m.timestamp)) {
         return;
       }
       const parsed = splitReply(text);
-      chatLogs[key].push({ id: m.id, text: parsed.text, image: parsed.image, vanish: parsed.vanish, reply: parsed.reply, mine: mine, sender: m.sender, time: m.timestamp, status: "delivered" });
+      if (deletedIds[m.id]) {
+        return;
+      }
+      chatLogs[key].push({ id: m.id, text: parsed.text, image: parsed.image, poll: parsed.poll, votes: parsed.poll ? {} : undefined, forwarded: parsed.forwarded, vanish: parsed.vanish, reply: parsed.reply, mine: mine, sender: m.sender, time: m.timestamp, status: "delivered" });
+      flagIfDeleted(chatLogs[key][chatLogs[key].length - 1]);
       if (!contacts.some(function (c) { return c.name === key; })) {
         contacts.push({ name: key, isGroup: !!m.isGroup, members: [] });
       }
@@ -1417,5 +1637,7 @@ async function loadHistory() {
     renderMessages();
   } catch (e) {
     console.log("No history yet");
+  } finally {
+    hideSkeleton();
   }
 }

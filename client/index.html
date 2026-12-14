@@ -4,80 +4,146 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="dark light">
+    <meta name="theme-color" content="#130c0e">
     <title>My Chat</title>
     <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   </head>
   <body>
+    <svg id="sprite" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></symbol>
+<symbol id="i-ghost" viewBox="0 0 24 24"><path d="M5 21V11a7 7 0 0 1 14 0v10l-2.5-2-2 2-2.5-2-2.5 2-2-2z"/><path d="M9.5 11v.01M14.5 11v.01"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14.5a5 5 0 0 0 8 0M9 9.5v.01M15 9.5v.01"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l3 6.3 6.9 1-5 4.8 1.2 6.9L12 18.3 5.9 21.5 7.1 14.6 2.1 9.8l6.9-1z"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 21a7 7 0 0 1 14 0"/><circle cx="17" cy="9" r="3"/><path d="M22 20a5 5 0 0 0-5-5"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 17l-5-5 5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></symbol>
+<symbol id="i-forward" viewBox="0 0 24 24"><path d="M15 17l5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+<symbol id="i-bell-off" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-9.3-5M6 8c0 7-3 9-3 9h14"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/><path d="M3 3l18 18"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 16.5V22"/><path d="M8.5 3h7l-1 6.2 3 3.3v1.5h-12v-1.5l3-3.3z"/></symbol>
+<symbol id="i-unpin" viewBox="0 0 24 24"><path d="M12 16.5V22"/><path d="M8.5 3h7l-1 6.2 3 3.3v1.5h-12v-1.5l3-3.3z"/><path d="M4 4l16 16"/></symbol>
+<symbol id="i-unread" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></symbol>
+<symbol id="i-read" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.6-2.1-.4-1.2.3-2.4 1.6-2.4H17a4 4 0 0 0 4-4c0-5-4-9.5-9-9.5z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"/></symbol>
+</defs></svg>
     <div id="connection-status" class="chip">Offline</div>
 
+    <div id="brand-panel" aria-hidden="true">
+      <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+      <div class="brand-inner">
+        <div class="brand-logo"><svg class="i"><use href="#i-chat"/></svg></div>
+        <h2>My Chat</h2>
+        <p>Real-time messaging, encrypted with a passphrase only your team knows.</p>
+        <ul>
+          <li><svg class="i"><use href="#i-lock"/></svg><span>Messages are encrypted on your device</span></li>
+          <li><svg class="i"><use href="#i-bolt"/></svg><span>Instant delivery, and nothing lost when you reconnect</span></li>
+          <li><svg class="i"><use href="#i-users"/></svg><span>Chats, groups, polls, photos and GIFs</span></li>
+        </ul>
+      </div>
+    </div>
+
     <div id="login-screen">
-      <h1>Login</h1>
-            <input id="name-input" type="text" placeholder="Username">
-      <div class="pw-wrap"><input id="password-input" type="password" placeholder="Password"><button type="button" class="eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
-      <div class="pw-wrap"><input id="passphrase-input" type="password" placeholder="Encryption passphrase (same on every phone)"><button type="button" class="eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
-      <div id="login-error"></div>
-      <button id="join-button">Log in</button>
-      <button id="register-button">Create an account</button>
+      <div class="auth-card">
+        <div class="auth-logo"><svg class="i"><use href="#i-chat"/></svg></div>
+        <h1>Welcome back</h1>
+        <p class="auth-sub">Log in to continue your conversations.</p>
+        <input id="name-input" type="text" placeholder="Username" autocomplete="username">
+        <div class="pw-wrap"><input id="password-input" type="password" placeholder="Password" autocomplete="off"><button type="button" class="eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
+        <div class="pw-wrap"><input id="passphrase-input" type="password" placeholder="Encryption passphrase" autocomplete="off"><button type="button" class="eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
+        <div class="field-hint">Use the same passphrase on every device, so you can read each other.</div>
+        <div id="login-error"></div>
+        <button id="join-button">Log in</button>
+        <div class="auth-or"><span>or</span></div>
+        <button id="register-button">Create an account</button>
+      </div>
     </div>
 
     <div id="register-screen" class="hidden">
-      <h1>Create account</h1>
-      <input id="reg-name-input" type="text" placeholder="Username">
-      <div class="pw-wrap"><input id="reg-password-input" type="password" placeholder="Password"><button type="button" class="eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
-      <div class="pw-wrap"><input id="reg-confirm-input" type="password" placeholder="Confirm password"><button type="button" class="eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
-      <div id="register-error"></div>
-      <button id="create-account-button">Create account</button>
-      <button id="back-to-login-button">Back to login</button>
+      <div class="auth-card">
+        <div class="auth-logo"><svg class="i"><use href="#i-chat"/></svg></div>
+        <h1>Create account</h1>
+        <p class="auth-sub">Pick a username and a password.</p>
+        <input id="reg-name-input" type="text" placeholder="Username" autocomplete="off">
+        <div class="pw-wrap"><input id="reg-password-input" type="password" placeholder="Password" autocomplete="off"><button type="button" class="eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
+        <div id="pw-strength"><span></span><em id="pw-strength-text"></em></div>
+        <div class="pw-wrap"><input id="reg-confirm-input" type="password" placeholder="Confirm password" autocomplete="off"><button type="button" class="eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
+        <div id="register-error"></div>
+        <button id="create-account-button">Create account</button>
+        <button id="back-to-login-button" class="ghost">Back to login</button>
+      </div>
     </div>
 
     <div id="chat-list-screen" class="hidden">
       <div id="list-header">
         <div id="list-title">
           <div id="me-avatar" class="avatar" role="button" aria-label="My profile"></div>
-          <h1 id="welcome-text">Your chats</h1>
+          <h1 id="welcome-text">Chats</h1>
         </div>
         <div id="list-actions">
-          <button id="new-group-button">New group</button>
-          <button id="logout-button">Log out</button>
+          <button id="header-new-chat" class="icon-btn" aria-label="New chat"><svg class="i"><use href="#i-pencil"/></svg></button>
+          <button id="header-starred" class="icon-btn" aria-label="Starred messages"><svg class="i"><use href="#i-star"/></svg></button>
         </div>
       </div>
-      <input id="search-input" type="text" placeholder="Search chats">
-            <div id="new-chat-row">
-        <input id="new-chat-input" type="text" placeholder="Message someone new (username)">
-        <button id="new-chat-button">Chat</button>
-      </div>
+      <div id="search-wrap"><svg class="i"><use href="#i-search"/></svg><input id="search-input" type="text" placeholder="Search chats and messages"></div>
       <div id="tabs">
         <button class="tab active">All</button>
         <button class="tab">Direct</button>
         <button class="tab">Groups</button>
       </div>
+      <ul id="chat-skeleton" class="hidden">
+        <li><span class="sk sk-avatar"></span><span class="sk-lines"><span class="sk sk-line"></span><span class="sk sk-line short"></span></span></li><li><span class="sk sk-avatar"></span><span class="sk-lines"><span class="sk sk-line"></span><span class="sk sk-line short"></span></span></li><li><span class="sk sk-avatar"></span><span class="sk-lines"><span class="sk sk-line"></span><span class="sk sk-line short"></span></span></li><li><span class="sk sk-avatar"></span><span class="sk-lines"><span class="sk sk-line"></span><span class="sk sk-line short"></span></span></li><li><span class="sk sk-avatar"></span><span class="sk-lines"><span class="sk sk-line"></span><span class="sk sk-line short"></span></span></li><li><span class="sk sk-avatar"></span><span class="sk-lines"><span class="sk sk-line"></span><span class="sk sk-line short"></span></span></li><li><span class="sk sk-avatar"></span><span class="sk-lines"><span class="sk sk-line"></span><span class="sk sk-line short"></span></span></li>
+      </ul>
       <ul id="chat-list"></ul>
       <div id="empty-state" class="hidden"></div>
     </div>
 
-        <div id="new-group-screen" class="hidden">
-      <h2>New group</h2>
+    <div id="new-group-screen" class="hidden">
+      <h2 id="new-group-title">New group</h2>
       <input id="group-name-input" type="text" placeholder="Group name">
       <div class="section-label">Add members</div>
       <div id="member-picker"></div>
       <button id="create-group-button">Create group</button>
-      <button id="cancel-group-button">Cancel</button>
+      <button id="cancel-group-button" class="ghost">Cancel</button>
     </div>
-  
 
     <div id="chat-screen" class="hidden">
       <div id="chat-header">
-        <button id="back-button">Back</button>
+        <button id="back-button" class="icon-btn" aria-label="Back"><svg class="i"><use href="#i-back"/></svg></button>
         <div id="chat-avatar"></div>
-                <div id="chat-title-box">
+        <div id="chat-title-box">
           <h2 id="chat-title"></h2>
-          <div id="chat-subtitle"></div>
+          <div id="chat-sub-row"><span id="encryption-chip" class="chip">Encrypted</span><span id="chat-subtitle"></span></div>
         </div>
-        <button id="chat-search-button" aria-label="Search in this chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/></svg></button>
-        <span id="encryption-chip" class="chip">Encrypted</span>
+        <div id="chat-actions">
+          <button id="header-vanish" class="icon-btn" aria-label="Vanish mode"><svg class="i"><use href="#i-ghost"/></svg></button>
+          <button id="chat-search-button" class="icon-btn" aria-label="Search in this chat"><svg class="i"><use href="#i-search"/></svg></button>
+          <button id="header-info" class="icon-btn" aria-label="Chat info"><svg class="i"><use href="#i-info"/></svg></button>
+          <button id="header-tools" class="icon-btn" aria-label="Protocol and test tools"><svg class="i"><use href="#i-sliders"/></svg></button>
+        </div>
       </div>
       <div id="vanish-bar" class="hidden">Vanish mode on. Messages disappear when you leave this chat. Swipe up to turn it off.</div>
+      <div id="pin-bar" class="hidden"><svg class="i"><use href="#i-pin"/></svg><div id="pin-text"></div><button id="pin-unpin" class="icon-btn" aria-label="Unpin"><svg class="i"><use href="#i-close"/></svg></button></div>
       <div id="chat-search-bar" class="hidden">
         <input id="chat-search-input" type="text" placeholder="Search in this chat">
         <span id="chat-search-count"></span>
@@ -85,18 +151,21 @@
         <button id="chat-search-next" aria-label="Next match">&darr;</button>
         <button id="chat-search-close" aria-label="Close search">&times;</button>
       </div>
-      <div id="protocol-switch">
-        <button class="protocol active" data-protocol="1">Protocol 1</button>
-        <button class="protocol" data-protocol="2">Protocol 2</button>
-      </div>
-      <details id="test-tools-box">
-        <summary>Test tools</summary>
-        <div id="test-tools">
-          <input id="test-count" type="number" value="10" min="1">
-          <button id="test-button">Send N test messages</button>
-          <span id="test-result"></span>
+      <div id="chat-tools" class="hidden">
+        <div class="tools-title">Message protocol</div>
+        <div id="protocol-switch">
+          <button class="protocol active" data-protocol="1">Protocol 1 (JSON)</button>
+          <button class="protocol" data-protocol="2">Protocol 2 (text)</button>
         </div>
-      </details>
+        <div class="tools-title">Test tools</div>
+        <div id="test-tools-box">
+          <div id="test-tools">
+            <input id="test-count" type="number" value="10" min="1">
+            <button id="test-button">Send N test messages</button>
+            <span id="test-result"></span>
+          </div>
+        </div>
+      </div>
       <div id="messages"></div>
       <div id="typing-indicator" class="hidden"><span></span><span></span><span></span></div>
       <div id="swipe-ring" class="hidden">
@@ -113,16 +182,26 @@
         </div>
         <button id="reply-bar-close" aria-label="Cancel">&times;</button>
       </div>
+      <div id="mention-list" class="hidden"></div>
       <div id="chat-input-bar">
-        <button id="attach-button" aria-label="Send a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg></button>
-        <button id="gif-button" aria-label="Send a GIF">GIF</button>
-        <textarea id="message-input" rows="1" placeholder="Type a message"></textarea>
-        <button id="send-button">Send</button>
+        <div id="attach-wrap">
+          <button id="plus-button" class="icon-btn" aria-label="Attach"><svg class="i"><use href="#i-plus"/></svg></button>
+          <div id="attach-menu" class="hidden">
+            <button id="attach-button" aria-label="Send a picture"><svg class="i"><use href="#i-image"/></svg><span>Photo</span></button>
+            <button id="gif-button" aria-label="Send a GIF"><b class="gif-badge">GIF</b><span>GIF</span></button>
+            <button id="poll-button" aria-label="Create a poll"><svg class="i"><use href="#i-chart"/></svg><span>Poll</span></button>
+          </div>
+        </div>
+        <div id="input-wrap">
+          <textarea id="message-input" rows="1" placeholder="Message"></textarea>
+          <button id="emoji-compose-button" class="icon-btn" aria-label="Emoji"><svg class="i"><use href="#i-smile"/></svg></button>
+        </div>
+        <button id="send-button" aria-label="Send"><svg class="i"><use href="#i-send"/></svg></button>
       </div>
 
       <div id="group-info" class="hidden">
         <div id="group-info-header">
-          <button id="group-info-close" aria-label="Close"></button>
+          <button id="group-info-close" class="icon-btn" aria-label="Close"><svg class="i"><use href="#i-back"/></svg></button>
           <h2>Chat info</h2>
         </div>
         <div id="group-info-avatar"></div>
@@ -130,14 +209,26 @@
           <button id="info-photo-button">Change picture</button>
           <button id="info-photo-remove" class="ghost">Remove</button>
         </div>
+        <div id="info-photo-hint" class="field-hint"></div>
         <h2 id="group-info-name"></h2>
         <div id="group-info-count"></div>
-        <div class="sheet-buttons"><button id="pin-button" class="ghost">Pin chat</button><button id="vanish-button" class="ghost">Vanish mode</button></div>
+        <div id="group-desc" class="hidden"></div>
+        <div class="sheet-buttons"><button id="pin-button" class="ghost">Pin chat</button><button id="mute-button" class="ghost">Mute chat</button><button id="vanish-button" class="ghost">Vanish mode</button></div>
+        <div id="group-edit" class="hidden">
+          <input id="group-title-input" type="text" maxlength="40" placeholder="Group name (everyone sees it)">
+          <textarea id="group-desc-input" maxlength="200" rows="2" placeholder="Group description (everyone sees it)"></textarea>
+          <button id="group-edit-save">Save group details</button>
+        </div>
+        <div id="group-actions" class="sheet-buttons hidden"><button id="add-members-button" class="ghost">Add members</button><button id="leave-group-button" class="ghost danger">Leave group</button></div>
         <div id="nickname-row">
           <input id="nickname-input" type="text" maxlength="24" placeholder="Nickname (only you see it)">
           <button id="nickname-save">Save</button>
         </div>
         <ul id="group-info-members"></ul>
+        <div id="chat-wall-section" class="hidden">
+          <div class="section-label">Wallpaper for this chat</div>
+          <div id="chat-wall-options"></div>
+        </div>
         <div id="media-section" class="hidden">
           <div class="section-label">Photos and GIFs</div>
           <div id="media-grid"></div>
@@ -151,7 +242,7 @@
 
     <div id="profile-sheet" class="hidden">
       <div class="sheet-header">
-        <button id="profile-close" aria-label="Close"></button>
+        <button id="profile-close" class="icon-btn" aria-label="Close"><svg class="i"><use href="#i-back"/></svg></button>
         <h2>My profile</h2>
       </div>
       <div id="profile-avatar" class="avatar"></div>
@@ -166,7 +257,10 @@
         <button id="mode-dark" class="mode">Dark</button>
         <button id="mode-light" class="mode">Light</button>
       </div>
-      <div class="sheet-buttons"><button id="starred-button" class="ghost">Starred messages</button></div>
+      <div class="section-label">Default chat wallpaper</div>
+      <div id="wall-options"></div>
+      <div class="sheet-buttons"><button id="starred-button" class="ghost"><svg class="i"><use href="#i-star"/></svg> Starred messages</button></div>
+      <div class="sheet-buttons"><button id="logout-button" class="ghost danger"><svg class="i"><use href="#i-logout"/></svg> Log out</button></div>
     </div>
 
     <div id="banner" class="hidden">
@@ -181,11 +275,15 @@
       <div id="action-panel">
         <div id="action-emojis"></div>
         <div id="action-buttons">
-          <button id="action-reply">Reply</button>
-          <button id="action-star">Star</button>
-          <button id="action-copy">Copy</button>
-          <button id="action-edit">Edit</button>
-          <button id="action-info-button">Info</button>
+          <button id="action-reply"><svg class="i"><use href="#i-reply"/></svg><span>Reply</span></button>
+          <button id="action-forward"><svg class="i"><use href="#i-forward"/></svg><span>Forward</span></button>
+          <button id="action-star"><svg class="i"><use href="#i-star"/></svg><span>Star</span></button>
+          <button id="action-copy"><svg class="i"><use href="#i-copy"/></svg><span>Copy</span></button>
+          <button id="action-edit"><svg class="i"><use href="#i-pencil"/></svg><span>Edit</span></button>
+          <button id="action-info-button"><svg class="i"><use href="#i-info"/></svg><span>Info</span></button>
+          <button id="action-pin"><svg class="i"><use href="#i-pin"/></svg><span>Pin message</span></button>
+          <button id="action-delete" class="danger"><svg class="i"><use href="#i-trash"/></svg><span>Delete for me</span></button>
+          <button id="action-delete-all" class="danger"><svg class="i"><use href="#i-trash"/></svg><span>Delete for everyone</span></button>
           <button id="action-cancel" class="ghost">Cancel</button>
         </div>
         <div id="action-info" class="hidden"></div>
@@ -194,18 +292,43 @@
 
     <div id="emoji-panel" class="hidden">
       <div id="emoji-box">
-        <div id="emoji-top"><span>Choose a reaction</span><button id="emoji-close" aria-label="Close">&times;</button></div>
+        <div id="emoji-top">
+          <div id="emoji-search-wrap"><svg class="i"><use href="#i-search"/></svg><input id="emoji-search" type="text" placeholder="Search emoji"></div>
+          <button id="emoji-close" class="icon-btn" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button>
+        </div>
+        <div id="emoji-tabs"></div>
         <div id="emoji-grid"></div>
       </div>
     </div>
 
     <div id="starred-sheet" class="hidden">
       <div class="sheet-header">
-        <button id="starred-close" aria-label="Close"></button>
+        <button id="starred-close" class="icon-btn" aria-label="Close"><svg class="i"><use href="#i-back"/></svg></button>
         <h2>Starred messages</h2>
       </div>
       <ul id="starred-list"></ul>
     </div>
+
+    <div id="forward-sheet" class="hidden">
+      <div id="forward-box">
+        <div id="forward-top"><span>Forward to...</span><button id="forward-close" aria-label="Close">&times;</button></div>
+        <ul id="forward-list"></ul>
+      </div>
+    </div>
+
+    <div id="poll-sheet" class="hidden">
+      <div id="poll-box">
+        <div id="poll-top"><span>New poll</span><button id="poll-close" aria-label="Close">&times;</button></div>
+        <input id="poll-q" type="text" maxlength="120" placeholder="Ask a question">
+        <input class="poll-opt" type="text" maxlength="60" placeholder="Option 1">
+        <input class="poll-opt" type="text" maxlength="60" placeholder="Option 2">
+        <input class="poll-opt" type="text" maxlength="60" placeholder="Option 3 (optional)">
+        <input class="poll-opt" type="text" maxlength="60" placeholder="Option 4 (optional)">
+        <button id="poll-create">Send poll</button>
+      </div>
+    </div>
+
+    <div id="toast" class="hidden"></div>
 
     <div id="gif-panel" class="hidden">
       <div id="gif-box">
@@ -220,12 +343,35 @@
     <input id="image-input" type="file" accept="image/*" hidden>
     <div id="image-viewer" class="hidden"><img id="image-viewer-img" alt=""></div>
 
+    <div id="new-chat-sheet" class="hidden">
+      <div id="new-chat-box">
+        <div class="sheet-grab"></div>
+        <div class="sheet-title">New chat</div>
+        <div id="new-chat-row">
+          <input id="new-chat-input" type="text" placeholder="Username">
+          <button id="new-chat-button">Start chat</button>
+        </div>
+        <button id="new-group-button" class="ghost"><svg class="i"><use href="#i-users"/></svg> New group</button>
+      </div>
+    </div>
+
+    <div id="ctx-menu" class="hidden"></div>
+
+    <nav id="tabbar">
+      <button id="tab-chats" class="active"><svg class="i"><use href="#i-chat"/></svg><span>Chats</span></button>
+      <button id="tab-starred"><svg class="i"><use href="#i-star"/></svg><span>Starred</span></button>
+      <button id="tab-profile"><svg class="i"><use href="#i-user"/></svg><span>Profile</span></button>
+    </nav>
+    <button id="fab" aria-label="New chat"><svg class="i"><use href="#i-pencil"/></svg></button>
+
     <input id="photo-input" type="file" accept="image/*" hidden>
 
     <script src="state/state.js"></script>
     <script src="network/network.js"></script>
     <script src="ui/profile.js"></script>
+    <script src="ui/emoji.js"></script>
     <script src="ui/extras.js"></script>
+    <script src="ui/shell.js"></script>
     <script src="ui/ui.js"></script>
     <script type="importmap">
       {
