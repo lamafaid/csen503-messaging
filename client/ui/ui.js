@@ -389,10 +389,15 @@ function renderMessages() {
     if (quote) {
       bubble.appendChild(quote);
     }
-    const body = document.createElement("div");
-    body.className = "body-text";
-    body.textContent = message.text;
-    bubble.appendChild(body);
+    const picture = buildImage(message);
+    if (picture) {
+      bubble.appendChild(picture);
+    } else {
+      const body = document.createElement("div");
+      body.className = "body-text";
+      body.textContent = message.text;
+      bubble.appendChild(body);
+    }
 
     const meta = document.createElement("div");
     meta.className = "msg-meta";
@@ -567,7 +572,7 @@ function handleIncoming(msg) {
     return;
   }
   const parsed = splitReply(text);
-  chatLogs[key].push({ id: msg.id, text: parsed.text, reply: parsed.reply, mine: false, sender: msg.sender, time: Date.now() });
+  chatLogs[key].push({ id: msg.id, text: parsed.text, image: parsed.image, reply: parsed.reply, mine: false, sender: msg.sender, time: Date.now() });
 
   if (key === currentContact && !chatScreen.classList.contains("hidden")) {
     renderMessages();
@@ -1363,7 +1368,7 @@ async function loadHistory() {
         return;
       }
       const parsed = splitReply(text);
-      chatLogs[key].push({ id: m.id, text: parsed.text, reply: parsed.reply, mine: mine, sender: m.sender, time: m.timestamp, status: "delivered" });
+      chatLogs[key].push({ id: m.id, text: parsed.text, image: parsed.image, reply: parsed.reply, mine: mine, sender: m.sender, time: m.timestamp, status: "delivered" });
       if (!contacts.some(function (c) { return c.name === key; })) {
         contacts.push({ name: key, isGroup: !!m.isGroup, members: [] });
       }

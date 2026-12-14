@@ -109,6 +109,8 @@
         <button id="reply-bar-close" aria-label="Cancel">&times;</button>
       </div>
       <div id="chat-input-bar">
+        <button id="attach-button" aria-label="Send a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg></button>
+        <button id="gif-button" aria-label="Send a GIF">GIF</button>
         <textarea id="message-input" rows="1" placeholder="Type a message"></textarea>
         <button id="send-button">Send</button>
       </div>
@@ -174,6 +176,20 @@
         <div id="action-info" class="hidden"></div>
       </div>
     </div>
+
+    <div id="gif-panel" class="hidden">
+      <div id="gif-box">
+        <div id="gif-top">
+          <input id="gif-search" type="text" placeholder="Search GIFs">
+          <button id="gif-close" aria-label="Close">&times;</button>
+        </div>
+        <div id="gif-results"></div>
+        <div id="gif-credit">Powered by GIPHY</div>
+      </div>
+    </div>
+
+    <input id="image-input" type="file" accept="image/*" hidden>
+    <div id="image-viewer" class="hidden"><img id="image-viewer-img" alt=""></div>
 
     <input id="photo-input" type="file" accept="image/*" hidden>
 

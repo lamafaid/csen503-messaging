@@ -20,7 +20,17 @@ function snippetOf(text) {
 }
 
 // Splits a normal message's text into the real text and its reply info (if any).
+const GIPHY_KEY = "MxEwa5QScIbmAqiZYyIHSpovCOk0Ho26";
+const GIF_PREFIX = "~~gif~~"; // ~~gif~~ + the address of a GIPHY picture
+const GIF_URL_OK = /^https:\/\/media[0-9]*\.giphy\.com\//; // only GIPHY pictures are ever loaded
+const IMG_PREFIX = "~~img~~"; // ~~img~~ + a picture as a data: URL
 function splitReply(text) {
+  if (text.startsWith(IMG_PREFIX)) {
+    return { text: "\uD83D\uDCF7 Photo", reply: null, image: text.slice(IMG_PREFIX.length) };
+  }
+  if (text.startsWith(GIF_PREFIX) && GIF_URL_OK.test(text.slice(GIF_PREFIX.length))) {
+    return { text: "GIF", reply: null, image: text.slice(GIF_PREFIX.length) };
+  }
   const m = REPLY_RE.exec(text);
   if (!m) {
     return { text: text, reply: null };
@@ -248,8 +258,9 @@ function openActions(message) {
     row.appendChild(b);
   });
   document.getElementById("action-edit").classList.toggle(
-    "hidden", !(message.mine && message.status !== "sending" && message.status !== "failed")
+    "hidden", !(message.mine && !message.image && message.status !== "sending" && message.status !== "failed")
   );
+  document.getElementById("action-copy").classList.toggle("hidden", !!message.image);
   document.getElementById("action-info").classList.add("hidden");
   document.getElementById("action-buttons").classList.remove("hidden");
   row.classList.remove("hidden");
@@ -356,3 +367,183 @@ function openChatAtSearch(key, query) {
   renderMessages();
   jumpToMatch(0);
 }
+
+
+// ----- sending pictures -----
+
+// Shrinks a picture so the message stays small. Small GIFs are sent untouched so they keep moving.
+function preparePicture(file, done) {
+  const reader = new FileReader();
+  reader.onload = function () {
+    if (file.type === "image/gif" && file.size <= 400 * 1024) {
+      done(reader.result);
+      return;
+    }
+    const img = new Image();
+    img.onload = function () {
+      const max = 640;
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      done(canvas.toDataURL("image/jpeg", 0.65));
+    };
+    img.onerror = function () { alert("Could not read that picture"); };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function sendPicture(dataUrl) {
+  if (!currentContact) {
+    return;
+  }
+  if (!chatLogs[currentContact]) {
+    chatLogs[currentContact] = [];
+  }
+  const id = myName + "-" + Date.now();
+  const plain = IMG_PREFIX + dataUrl;
+  chatLogs[currentContact].push({
+    id: id, text: "\uD83D\uDCF7 Photo", image: dataUrl, status: "sending", mine: true, sender: myName, time: Date.now(),
+  });
+  sendToServer({
+    type: "msg",
+    id: id,
+    sender: myName,
+    receiver: currentContact,
+    timestamp: Date.now(),
+    body: cryptoKey ? cryptoModule.encrypt(cryptoKey, plain) : plain,
+  });
+  stickNext = true;
+  renderMessages();
+  renderChatList();
+}
+
+document.getElementById("attach-button").addEventListener("click", function () {
+  const input = document.getElementById("image-input");
+  input.value = "";
+  input.onchange = function () {
+    if (input.files[0]) {
+      cancelCompose(true);
+      preparePicture(input.files[0], sendPicture);
+    }
+  };
+  input.click();
+});
+
+function buildImage(message) {
+  if (!message.image) {
+    return null;
+  }
+  const img = document.createElement("img");
+  img.className = "chat-image";
+  img.src = message.image;
+  img.alt = "Photo";
+  img.addEventListener("load", function () {
+    if (isNearBottom() || stickNext) { messages.scrollTop = messages.scrollHeight; }
+  });
+  img.addEventListener("click", function (event) {
+    event.stopPropagation();
+    document.getElementById("image-viewer-img").src = message.image;
+    document.getElementById("image-viewer").classList.remove("hidden");
+  });
+  return img;
+}
+
+document.getElementById("image-viewer").addEventListener("click", function () {
+  this.classList.add("hidden");
+});
+
+
+// ----- GIF search (GIPHY) -----
+
+let gifTimer = null;
+
+function sendGif(url) {
+  if (!currentContact || !GIF_URL_OK.test(url)) {
+    return;
+  }
+  if (!chatLogs[currentContact]) {
+    chatLogs[currentContact] = [];
+  }
+  const id = myName + "-" + Date.now();
+  const plain = GIF_PREFIX + url;
+  chatLogs[currentContact].push({
+    id: id, text: "GIF", image: url, status: "sending", mine: true, sender: myName, time: Date.now(),
+  });
+  sendToServer({
+    type: "msg",
+    id: id,
+    sender: myName,
+    receiver: currentContact,
+    timestamp: Date.now(),
+    body: cryptoKey ? cryptoModule.encrypt(cryptoKey, plain) : plain,
+  });
+  stickNext = true;
+  renderMessages();
+  renderChatList();
+}
+
+function showGifs(query) {
+  const box = document.getElementById("gif-results");
+  box.textContent = "Loading...";
+  const q = query.trim();
+  const url = q === ""
+    ? "https://api.giphy.com/v1/gifs/trending?api_key=" + GIPHY_KEY + "&limit=24&rating=g"
+    : "https://api.giphy.com/v1/gifs/search?api_key=" + GIPHY_KEY + "&q=" + encodeURIComponent(q) + "&limit=24&rating=g";
+  fetch(url)
+    .then(function (res) { return res.json(); })
+    .then(function (data) {
+      if (document.getElementById("gif-search").value.trim() !== q) {
+        return; // the person kept typing: a newer search is on its way
+      }
+      box.textContent = "";
+      const list = data.data || [];
+      if (list.length === 0) {
+        box.textContent = "No GIFs found";
+        return;
+      }
+      list.forEach(function (g) {
+        const small = g.images && (g.images.fixed_width || g.images.fixed_height);
+        if (!small || !GIF_URL_OK.test(small.url)) {
+          return;
+        }
+        const img = document.createElement("img");
+        img.src = small.url;
+        img.alt = g.title || "GIF";
+        img.addEventListener("click", function () {
+          closeGifPanel();
+          sendGif(small.url);
+        });
+        box.appendChild(img);
+      });
+    })
+    .catch(function () {
+      box.textContent = "Could not load GIFs (is the phone online?)";
+    });
+}
+
+function closeGifPanel() {
+  document.getElementById("gif-panel").classList.add("hidden");
+}
+
+document.getElementById("gif-button").addEventListener("click", function () {
+  cancelCompose(true);
+  document.getElementById("gif-panel").classList.remove("hidden");
+  document.getElementById("gif-search").value = "";
+  showGifs("");
+});
+document.getElementById("gif-close").addEventListener("click", closeGifPanel);
+document.getElementById("gif-panel").addEventListener("click", function (event) {
+  if (event.target.id === "gif-panel") {
+    closeGifPanel();
+  }
+});
+document.getElementById("gif-search").addEventListener("input", function (event) {
+  clearTimeout(gifTimer);
+  gifTimer = setTimeout(function () { showGifs(event.target.value); }, 400);
+});
