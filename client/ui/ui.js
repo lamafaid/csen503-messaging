@@ -61,6 +61,65 @@ function sendGroupNotice(groupName, members) {
   });
 }
 
+// Hidden "my picture" message: a normal message whose text is PFP_PREFIX + the small picture.
+// Other pages save it and show it as my avatar. It is never shown as a bubble.
+// The message id is fixed for each (me, receiver, picture), so the server never stores the same one twice.
+const PFP_PREFIX = "~~pfp~~";
+const JPEG_HEAD = "data:image/jpeg;base64,";
+let photoSentTo = {}; // receiver -> picture already sent this session
+let photoStamp = "0"; // changes whenever I pick/remove a picture, so a re-sent older picture is not mistaken for a duplicate
+
+function pictureHash(text) {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) {
+    h = (h * 31 + text.charCodeAt(i)) | 0;
+  }
+  return (h >>> 0).toString(36);
+}
+
+// Sends my picture to every chat that has not got this version yet (call it again any time).
+function sendMyPhoto() {
+  if (!authToken || !myName) {
+    return;
+  }
+  const picture = photos[myName] || "";
+  const payload = picture.startsWith(JPEG_HEAD) ? picture.slice(JPEG_HEAD.length) : "";
+  if (payload === "" && !photoSentTo.removed) {
+    return; // never had one: nothing to tell anybody
+  }
+  const version = pictureHash(payload);
+  contacts.forEach(function (c) {
+    if (photoSentTo[c.name] === version) {
+      return;
+    }
+    photoSentTo[c.name] = version;
+    const notice = PFP_PREFIX + payload;
+    sendToServer({
+      type: "msg",
+      id: myName + "-pfp-" + c.name + "-" + version + "-" + photoStamp,
+      sender: myName,
+      receiver: c.name,
+      timestamp: Date.now(),
+      body: cryptoKey ? cryptoModule.encrypt(cryptoKey, notice) : notice,
+    });
+  });
+}
+
+// Someone's picture arrived (live or from history).
+function applyPhotoNotice(sender, text) {
+  const payload = text.slice(PFP_PREFIX.length);
+  const picture = payload ? JPEG_HEAD + payload : "";
+  if (sender === myName) {
+    // my own picture, sent from another device of mine
+    if (picture && !photos[myName]) {
+      photos[myName] = picture;
+      saveProfile();
+    }
+    return;
+  }
+  setSharedPhoto(sender, picture);
+}
+
 // Acks can arrive hundreds at a time (test button), so redraw at most once per moment.
 let renderQueued = false;
 function scheduleRender() {
@@ -127,7 +186,10 @@ function renderChatList() {
   chatList.innerHTML = "";
 
   const visible = contacts.filter(function (contact) {
-    const matchesSearch = contact.name.toLowerCase().startsWith(searchText.toLowerCase());
+    const wanted = searchText.toLowerCase();
+    const matchesSearch =
+      contact.name.toLowerCase().startsWith(wanted) ||
+      displayName(contact.name).toLowerCase().startsWith(wanted);
     const matchesTab =
       currentTab === "All" ||
       (currentTab === "Direct" && !contact.isGroup) ||
@@ -140,6 +202,9 @@ function renderChatList() {
     return log.length ? log[log.length - 1].time : 0;
   }
   visible.sort(function (a, b) {
+    if (!!pinned[a.name] !== !!pinned[b.name]) {
+      return pinned[a.name] ? -1 : 1; // pinned chats first
+    }
     return lastTime(b) - lastTime(a);
   });
 
@@ -151,7 +216,7 @@ function renderChatList() {
     info.className = "info";
     const nameEl = document.createElement("div");
     nameEl.className = "name";
-    nameEl.textContent = contactName;
+    nameEl.textContent = (pinned[contactName] ? "📌 " : "") + displayName(contactName);
     const log = chatLogs[contactName] || [];
     const last = log[log.length - 1];
 
@@ -162,7 +227,7 @@ function renderChatList() {
       if (last.mine) {
         who = "You: ";
       } else if (contact.isGroup) {
-        who = last.sender + ": ";
+        who = displayName(last.sender) + ": ";
       }
       preview.textContent = who + last.text.replace(/\s+/g, " ");
     } else {
@@ -200,7 +265,10 @@ function renderChatList() {
 
     const avatar = document.createElement("div");
     avatar.className = "avatar";
-    avatar.textContent = contactName[0];
+    setAvatar(avatar, contactName);
+    if (!contact.isGroup && isActive(contactName)) {
+      avatar.classList.add("active-dot"); // sent me something in the last 5 minutes
+    }
     li.prepend(avatar);
 
     li.addEventListener("click", function () {
@@ -209,8 +277,42 @@ function renderChatList() {
     chatList.appendChild(li);
   });
 
+  // search across all chats: also list messages that contain the search text
+  const hits = findMessageHits(searchText);
+  if (hits.length > 0) {
+    const head = document.createElement("li");
+    head.className = "list-heading";
+    head.textContent = "Messages";
+    chatList.appendChild(head);
+    hits.forEach(function (hit) {
+      const li = document.createElement("li");
+      li.className = "hit";
+      const info = document.createElement("div");
+      info.className = "info";
+      const nameEl = document.createElement("div");
+      nameEl.className = "name";
+      nameEl.textContent = displayName(hit.key);
+      const preview = document.createElement("div");
+      preview.className = "preview";
+      preview.textContent =
+        (hit.message.mine ? "You" : displayName(hit.message.sender || hit.key)) + ": " +
+        hit.message.text.replace(/\s+/g, " ");
+      info.appendChild(nameEl);
+      info.appendChild(preview);
+      const avatar = document.createElement("div");
+      avatar.className = "avatar";
+      setAvatar(avatar, hit.key);
+      li.appendChild(avatar);
+      li.appendChild(info);
+      li.addEventListener("click", function () {
+        openChatAtSearch(hit.key, searchText);
+      });
+      chatList.appendChild(li);
+    });
+  }
+
   const empty = document.getElementById("empty-state");
-  if (visible.length === 0) {
+  if (visible.length === 0 && hits.length === 0) {
     if (searchText !== "") {
       empty.textContent = "No chats match your search";
     } else if (currentTab === "Groups") {
@@ -226,12 +328,14 @@ function renderChatList() {
 
 const nameColors = ["#e8b4b8", "#cfc3c4", "#d9a79a", "#b8c4d9", "#c9b8d9", "#a8d0b8"];
 
+const nameColorsLight = ["#b3365a", "#6b5557", "#b0502f", "#2f5f9e", "#7a45a8", "#2d8052"];
+
 function senderColor(name) {
   let h = 0;
   for (let i = 0; i < name.length; i++) {
     h = (h * 31 + name.charCodeAt(i)) % nameColors.length;
   }
-  return nameColors[h];
+  return document.documentElement.dataset.mode === "light" ? nameColorsLight[h] : nameColors[h];
 }
 
 function renderMessages() {
@@ -266,6 +370,8 @@ function renderMessages() {
 
     const bubble = document.createElement("div");
     bubble.className = message.mine ? "bubble sent" : "bubble received";
+    bubble.dataset.id = message.id;
+    bubble.addEventListener("click", function () { openActions(message); });
     if (index === log.length - 1) {
       bubble.classList.add("pop");
     }
@@ -274,19 +380,24 @@ function renderMessages() {
     if (showSender) {
       const who = document.createElement("div");
       who.className = "sender-name";
-      who.textContent = message.sender;
+      who.textContent = displayName(message.sender);
       who.style.color = senderColor(message.sender);
       bubble.appendChild(who);
     }
 
+    const quote = buildQuote(message);
+    if (quote) {
+      bubble.appendChild(quote);
+    }
     const body = document.createElement("div");
+    body.className = "body-text";
     body.textContent = message.text;
     bubble.appendChild(body);
 
     const meta = document.createElement("div");
     meta.className = "msg-meta";
     const timeEl = document.createElement("span");
-    timeEl.textContent = clockTime(when);
+    timeEl.textContent = (message.edited ? "edited " : "") + clockTime(when);
     meta.appendChild(timeEl);
     if (message.mine) {
       const state = message.status === "sending" || message.status === "failed" ? message.status : "delivered";
@@ -296,13 +407,17 @@ function renderMessages() {
       meta.appendChild(tickEl);
     }
     bubble.appendChild(meta);
+    const reactionRow = buildReactions(message);
+    if (reactionRow) {
+      bubble.appendChild(reactionRow);
+    }
 
     if (showSender) {
       const row = document.createElement("div");
       row.className = "msg-row";
       const avatar = document.createElement("div");
       avatar.className = "mini-avatar";
-      avatar.textContent = message.sender[0];
+      setAvatar(avatar, message.sender);
       avatar.style.color = senderColor(message.sender);
       avatar.style.borderColor = senderColor(message.sender);
       row.appendChild(avatar);
@@ -339,6 +454,7 @@ function renderMessages() {
   stickNext = false;
   jumpToLine = false;
   updateScrollButton();
+  highlightMatches();
 }
 
 function openChat(contactName) {
@@ -352,8 +468,12 @@ function openChat(contactName) {
   lastCount = log.length;
   awayCount = 0;
   closeGroupInfo();
-  chatTitle.textContent = contactName;
-  chatAvatar.textContent = contactName[0];
+  closeChatSearch();
+  composeMode = null;
+  showComposeBar();
+  closeActionSheet();
+  chatTitle.textContent = displayName(contactName);
+  setAvatar(chatAvatar, contactName);
 
   chatListScreen.classList.add("hidden");
   chatScreen.classList.remove("hidden");
@@ -375,6 +495,9 @@ function handleIncoming(msg) {
   if (msg.type === "error") {
     handleError(msg);
     return;
+  }
+  if (msg.sender !== myName) {
+    lastActive[msg.sender] = Date.now();
   }
   if (msg.sender === myName) {
     if (sentTimes[msg.id] !== undefined) {
@@ -435,16 +558,23 @@ function handleIncoming(msg) {
     applyGroupNotice(msg.receiver, text);
     return;
   }
-  chatLogs[key].push({ id: msg.id, text: text, mine: false, sender: msg.sender, time: Date.now() });
-  if (navigator.vibrate) {
-    navigator.vibrate(60); // short buzz on phones that support it (Android; iPhone ignores it)
+  if (text.startsWith(PFP_PREFIX)) {
+    applyPhotoNotice(msg.sender, text);
+    refreshProfileViews();
+    return;
   }
+  if (applyHidden(key, msg.sender, text)) {
+    return;
+  }
+  const parsed = splitReply(text);
+  chatLogs[key].push({ id: msg.id, text: parsed.text, reply: parsed.reply, mine: false, sender: msg.sender, time: Date.now() });
 
   if (key === currentContact && !chatScreen.classList.contains("hidden")) {
     renderMessages();
   } else {
     unread[key] = (unread[key] || 0) + 1;
     renderChatList();
+    showBanner(key, msg.sender, parsed.text);
   }
 }
 
@@ -460,6 +590,10 @@ async function startSession(isRegister) {
 
   if (name === "" || password === "") {
     showLoginError("Please enter a username and password");
+    return;
+  }
+  if (document.getElementById("passphrase-input").value === "") {
+    showLoginError("Enter the encryption passphrase (the same on every phone)");
     return;
   }
   showLoginError("");
@@ -479,6 +613,8 @@ async function startSession(isRegister) {
   }
 
   myName = name;
+  loadProfile(myName);
+  setAvatar(document.getElementById("me-avatar"), myName);
   authToken = result.token;
   const pass = document.getElementById("passphrase-input").value;
   cryptoKey = pass ? cryptoModule.deriveKey(pass) : null;
@@ -560,6 +696,9 @@ document.getElementById("logout-button").addEventListener("click", function () {
   if (old) {
     old.close();
   }
+  clearProfile();
+  photoSentTo = {};
+  photoStamp = "0";
   myName = "";
   authToken = "";
   cryptoKey = null;
@@ -592,18 +731,42 @@ sendButton.addEventListener("click", function () {
     return;
   }
 
+  if (composeMode && composeMode.kind === "edit") {
+    // editing an old message: send a hidden "edit" message and change my copy
+    const target = findInChat(currentContact, composeMode.id);
+    if (target && text.trim() !== "" && text !== target.text) {
+      target.text = text;
+      target.edited = true;
+      sendHidden(currentContact, "~~ed~~" + target.id + "~~" + text);
+    }
+    composeMode = null;
+    showComposeBar();
+    messageInput.value = "";
+    drafts[currentContact] = "";
+    autosizeInput();
+    renderMessages();
+    renderChatList();
+    return;
+  }
+
   if (!chatLogs[currentContact]) {
     chatLogs[currentContact] = [];
   }
   const id = myName + "-" + Date.now();
-  chatLogs[currentContact].push({ id: id, text: text, status: "sending", mine: true, time: Date.now() });
+  const reply = composeMode && composeMode.kind === "reply"
+    ? { id: composeMode.id, snippet: composeMode.snippet }
+    : null;
+  const plain = reply ? "~~re~~" + reply.id + "~~" + reply.snippet + "~~" + text : text;
+  chatLogs[currentContact].push({ id: id, text: text, reply: reply, status: "sending", mine: true, sender: myName, time: Date.now() });
+  composeMode = null;
+  showComposeBar();
   sendToServer({
     type: "msg",
     id: id,
     sender: myName,
     receiver: currentContact,
     timestamp: Date.now(),
-    body: cryptoKey ? cryptoModule.encrypt(cryptoKey, text) : text,
+    body: cryptoKey ? cryptoModule.encrypt(cryptoKey, plain) : plain,
   });
   stickNext = true;
   renderMessages();
@@ -682,7 +845,8 @@ function buildMemberPicker() {
     .forEach(function (c) {
       const chip = document.createElement("button");
       chip.className = "member-chip";
-      chip.textContent = c.name;
+      chip.textContent = displayName(c.name);
+      chip.dataset.name = c.name;
       chip.addEventListener("click", function () {
         chip.classList.toggle("selected");
       });
@@ -704,7 +868,7 @@ document.getElementById("cancel-group-button").addEventListener("click", functio
 document.getElementById("create-group-button").addEventListener("click", function () {
   const groupName = document.getElementById("group-name-input").value.trim();
   const members = Array.from(memberPicker.querySelectorAll(".member-chip.selected"))
-    .map(function (el) { return el.textContent; });
+    .map(function (el) { return el.dataset.name; });
 
   if (groupName === "") {
     alert("Please enter a group name");
@@ -807,6 +971,10 @@ function handleError(msg) {
 backButton.addEventListener("click", function () {
   newLineIndex = -1;
   closeGroupInfo();
+  closeChatSearch();
+  composeMode = null;
+  showComposeBar();
+  closeActionSheet();
   renderChatList();
   chatScreen.classList.add("hidden");
   chatListScreen.classList.remove("hidden");
@@ -829,7 +997,7 @@ function updateSubtitle() {
   });
   const subtitle = document.getElementById("chat-subtitle");
   if (contact && contact.isGroup && contact.members) {
-    subtitle.textContent = contact.members.concat("You").join(", ");
+    subtitle.textContent = contact.members.map(displayName).concat("You").join(", ");
   } else {
     subtitle.textContent = "";
   }
@@ -869,38 +1037,267 @@ function closeGroupInfo() {
   document.getElementById("group-info").classList.add("hidden");
 }
 
-function openGroupInfo() {
-  const contact = contacts.find(function (c) { return c.name === currentContact; });
-  if (!contact || !contact.isGroup) {
+let infoTarget = ""; // whose info sheet is open: the chat itself, or a member picked from its list
+
+// Redraw everything that shows names or pictures after a nickname / picture / theme change.
+function refreshProfileViews() {
+  renderChatList();
+  setAvatar(document.getElementById("me-avatar"), myName);
+  if (currentContact !== "" && !chatScreen.classList.contains("hidden")) {
+    chatTitle.textContent = displayName(currentContact);
+    setAvatar(chatAvatar, currentContact);
+    renderMessages();
+  }
+}
+
+function openInfo(name) {
+  if (!name) {
     return;
   }
-  const people = [{ name: myName, you: true }].concat(
-    (contact.members || []).map(function (n) { return { name: n, you: false }; })
-  );
-  document.getElementById("group-info-avatar").textContent = contact.name[0];
-  document.getElementById("group-info-name").textContent = contact.name;
-  document.getElementById("group-info-count").textContent =
-    people.length + (people.length === 1 ? " member" : " members");
+  infoTarget = name;
+  const contact = contacts.find(function (c) { return c.name === name; });
+  const isGroup = !!(contact && contact.isGroup);
+  setAvatar(document.getElementById("group-info-avatar"), name);
+  document.getElementById("group-info-name").textContent = displayName(name);
+  document.getElementById("nickname-input").value = nicknames[name] || "";
+  document.getElementById("pin-button").textContent = pinned[name] ? "Unpin chat" : "Pin chat";
+  document.getElementById("pin-button").classList.toggle("hidden", !contacts.some(function (c) { return c.name === name; }));
   const list = document.getElementById("group-info-members");
   list.innerHTML = "";
-  people.forEach(function (p) {
-    const li = document.createElement("li");
-    li.className = "member-row";
-    const av = document.createElement("div");
-    av.className = "avatar";
-    av.textContent = p.name[0];
-    const nm = document.createElement("div");
-    nm.className = "name";
-    nm.textContent = p.you ? p.name + " (you)" : p.name;
-    li.appendChild(av);
-    li.appendChild(nm);
-    list.appendChild(li);
-  });
+  const count = document.getElementById("group-info-count");
+
+  if (isGroup) {
+    const people = [{ name: myName, you: true }].concat(
+      (contact.members || []).map(function (n) { return { name: n, you: false }; })
+    );
+    count.textContent = people.length + (people.length === 1 ? " member" : " members");
+    people.forEach(function (p) {
+      const li = document.createElement("li");
+      li.className = "member-row";
+      const av = document.createElement("div");
+      av.className = "avatar";
+      setAvatar(av, p.name);
+      const nm = document.createElement("div");
+      nm.className = "name";
+      nm.textContent = p.you ? displayName(p.name) + " (you)" : displayName(p.name);
+      li.appendChild(av);
+      li.appendChild(nm);
+      if (!p.you) {
+        li.classList.add("tappable");
+        li.addEventListener("click", function () { openInfo(p.name); }); // tap a member to give a nickname
+      }
+      list.appendChild(li);
+    });
+  } else {
+    count.textContent = "@" + name;
+  }
   document.getElementById("group-info").classList.remove("hidden");
 }
 
-document.getElementById("chat-title-box").addEventListener("click", openGroupInfo);
+document.getElementById("chat-title-box").addEventListener("click", function () {
+  openInfo(currentContact);
+});
 document.getElementById("group-info-close").addEventListener("click", closeGroupInfo);
+
+document.getElementById("nickname-save").addEventListener("click", function () {
+  setNickname(infoTarget, document.getElementById("nickname-input").value);
+  refreshProfileViews();
+  const keep = infoTarget;
+  openInfo(keep);
+  const btn = document.getElementById("nickname-save");
+  btn.textContent = "Saved";
+  setTimeout(function () { btn.textContent = "Save"; }, 1200);
+});
+
+document.getElementById("pin-button").addEventListener("click", function () {
+  togglePin(infoTarget);
+  document.getElementById("pin-button").textContent = pinned[infoTarget] ? "Unpin chat" : "Pin chat";
+  renderChatList();
+});
+
+document.getElementById("info-photo-button").addEventListener("click", function () {
+  pickPhoto(function (picture) {
+    setPhoto(infoTarget, picture);
+    refreshProfileViews();
+    openInfo(infoTarget);
+  });
+});
+
+document.getElementById("info-photo-remove").addEventListener("click", function () {
+  setPhoto(infoTarget, null);
+  refreshProfileViews();
+  openInfo(infoTarget);
+});
+
+// ---------- my profile: picture and color theme ----------
+
+function drawProfileSheet() {
+  setAvatar(document.getElementById("profile-avatar"), myName);
+  document.getElementById("profile-name").textContent = myName;
+  const now = currentTheme();
+  const box = document.getElementById("theme-swatches");
+  box.innerHTML = "";
+  THEMES.forEach(function (t) {
+    const sw = document.createElement("button");
+    sw.className = "swatch" + (t.id === now.theme ? " selected" : "");
+    sw.style.background = t.color;
+    sw.setAttribute("aria-label", t.label);
+    const label = document.createElement("span");
+    label.textContent = t.label;
+    sw.appendChild(label);
+    sw.addEventListener("click", function () {
+      applyTheme(t.id, currentTheme().mode);
+      drawProfileSheet();
+      refreshProfileViews();
+    });
+    box.appendChild(sw);
+  });
+  document.getElementById("mode-dark").classList.toggle("active", now.mode === "dark");
+  document.getElementById("mode-light").classList.toggle("active", now.mode === "light");
+}
+
+document.getElementById("me-avatar").addEventListener("click", function () {
+  drawProfileSheet();
+  document.getElementById("profile-sheet").classList.remove("hidden");
+});
+
+document.getElementById("profile-close").addEventListener("click", function () {
+  document.getElementById("profile-sheet").classList.add("hidden");
+});
+
+["dark", "light"].forEach(function (mode) {
+  document.getElementById("mode-" + mode).addEventListener("click", function () {
+    applyTheme(currentTheme().theme, mode);
+    drawProfileSheet();
+    refreshProfileViews();
+  });
+});
+
+document.getElementById("profile-photo-button").addEventListener("click", function () {
+  pickPhoto(function (picture) {
+    setPhoto(myName, picture);
+    photoSentTo = {};
+    photoStamp = Date.now().toString(36);
+    sendMyPhoto();
+    refreshProfileViews();
+    drawProfileSheet();
+  });
+});
+
+document.getElementById("profile-photo-remove").addEventListener("click", function () {
+  setPhoto(myName, null);
+  photoSentTo = { removed: true };
+  photoStamp = Date.now().toString(36);
+  sendMyPhoto();
+  refreshProfileViews();
+  drawProfileSheet();
+});
+
+// ---------- search inside a chat ----------
+
+const chatSearch = { open: false, query: "", index: 0 };
+
+function updateSearchCount() {
+  const total = messages.querySelectorAll("mark").length;
+  const label = document.getElementById("chat-search-count");
+  if (!chatSearch.open || chatSearch.query.trim() === "") {
+    label.textContent = "";
+  } else {
+    label.textContent = total === 0 ? "0" : chatSearch.index + 1 + "/" + total;
+  }
+}
+
+// Wraps every match in <mark>. Called after each redraw of the messages.
+function highlightMatches() {
+  const q = chatSearch.query.trim().toLowerCase();
+  if (!chatSearch.open || q === "") {
+    updateSearchCount();
+    return;
+  }
+  messages.querySelectorAll(".body-text").forEach(function (div) {
+    const text = div.textContent;
+    const lower = text.toLowerCase();
+    if (!lower.includes(q)) {
+      return;
+    }
+    div.textContent = "";
+    let from = 0;
+    let at = lower.indexOf(q, from);
+    while (at !== -1) {
+      div.append(text.slice(from, at));
+      const mark = document.createElement("mark");
+      mark.textContent = text.slice(at, at + q.length);
+      div.appendChild(mark);
+      from = at + q.length;
+      at = lower.indexOf(q, from);
+    }
+    div.append(text.slice(from));
+  });
+  const marks = messages.querySelectorAll("mark");
+  if (chatSearch.index >= marks.length) {
+    chatSearch.index = Math.max(0, marks.length - 1);
+  }
+  marks.forEach(function (m, i) {
+    m.classList.toggle("current", i === chatSearch.index);
+  });
+  updateSearchCount();
+}
+
+// Moves to the next (+1) or previous (-1) match and scrolls it into the middle.
+function jumpToMatch(step) {
+  const marks = messages.querySelectorAll("mark");
+  if (marks.length === 0) {
+    updateSearchCount();
+    return;
+  }
+  chatSearch.index = (chatSearch.index + step + marks.length) % marks.length;
+  marks.forEach(function (m, i) {
+    m.classList.toggle("current", i === chatSearch.index);
+  });
+  const here = marks[chatSearch.index];
+  messages.scrollTop =
+    here.getBoundingClientRect().top - messages.getBoundingClientRect().top +
+    messages.scrollTop - messages.clientHeight / 2;
+  updateScrollButton();
+  updateSearchCount();
+}
+
+function closeChatSearch() {
+  chatSearch.open = false;
+  chatSearch.query = "";
+  chatSearch.index = 0;
+  document.getElementById("chat-search-bar").classList.add("hidden");
+  document.getElementById("chat-search-input").value = "";
+  document.getElementById("chat-search-count").textContent = "";
+}
+
+document.getElementById("chat-search-button").addEventListener("click", function () {
+  chatSearch.open = true;
+  document.getElementById("chat-search-bar").classList.remove("hidden");
+  document.getElementById("chat-search-input").focus();
+});
+
+document.getElementById("chat-search-input").addEventListener("input", function (event) {
+  chatSearch.query = event.target.value;
+  chatSearch.index = 0;
+  renderMessages();
+  jumpToMatch(0);
+});
+
+document.getElementById("chat-search-input").addEventListener("keydown", function (event) {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    jumpToMatch(event.shiftKey ? -1 : 1);
+  }
+});
+
+document.getElementById("chat-search-next").addEventListener("click", function () { jumpToMatch(1); });
+document.getElementById("chat-search-prev").addEventListener("click", function () { jumpToMatch(-1); });
+
+document.getElementById("chat-search-close").addEventListener("click", function () {
+  closeChatSearch();
+  renderMessages();
+});
 
 // Adds every registered user (except me) to the chat list.
 // Runs on every connect and every 10 s, so people who register later show up too.
@@ -924,6 +1321,7 @@ async function loadUsers() {
     if (added) {
       renderChatList();
     }
+    sendMyPhoto();
   } catch (e) {
     console.log("Could not load users");
   }
@@ -957,7 +1355,15 @@ async function loadHistory() {
         applyGroupNotice(m.receiver, text);
         return;
       }
-      chatLogs[key].push({ id: m.id, text: text, mine: mine, sender: m.sender, time: m.timestamp, status: "delivered" });
+      if (text.startsWith(PFP_PREFIX)) {
+        applyPhotoNotice(m.sender, text);
+        return;
+      }
+      if (applyHidden(key, m.sender, text)) {
+        return;
+      }
+      const parsed = splitReply(text);
+      chatLogs[key].push({ id: m.id, text: parsed.text, reply: parsed.reply, mine: mine, sender: m.sender, time: m.timestamp, status: "delivered" });
       if (!contacts.some(function (c) { return c.name === key; })) {
         contacts.push({ name: key, isGroup: !!m.isGroup, members: [] });
       }

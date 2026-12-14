@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html>
   <head>
+    <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark light">
     <title>My Chat</title>
     <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
@@ -13,7 +15,7 @@
       <h1>Login</h1>
             <input id="name-input" type="text" placeholder="Username">
       <div class="pw-wrap"><input id="password-input" type="password" placeholder="Password"><button type="button" class="eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
-      <div class="pw-wrap"><input id="passphrase-input" type="password" placeholder="Encryption passphrase (optional)"><button type="button" class="eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
+      <div class="pw-wrap"><input id="passphrase-input" type="password" placeholder="Encryption passphrase (same on every phone)"><button type="button" class="eye" aria-label="Show or hide password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><line class="slash" x1="3" y1="3" x2="21" y2="21"/></svg></button></div>
       <div id="login-error"></div>
       <button id="join-button">Log in</button>
       <button id="register-button">Create an account</button>
@@ -31,7 +33,10 @@
 
     <div id="chat-list-screen" class="hidden">
       <div id="list-header">
-        <h1 id="welcome-text">Your chats</h1>
+        <div id="list-title">
+          <div id="me-avatar" class="avatar" role="button" aria-label="My profile"></div>
+          <h1 id="welcome-text">Your chats</h1>
+        </div>
         <div id="list-actions">
           <button id="new-group-button">New group</button>
           <button id="logout-button">Log out</button>
@@ -69,7 +74,15 @@
           <h2 id="chat-title"></h2>
           <div id="chat-subtitle"></div>
         </div>
+        <button id="chat-search-button" aria-label="Search in this chat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/></svg></button>
         <span id="encryption-chip" class="chip">Encrypted</span>
+      </div>
+      <div id="chat-search-bar" class="hidden">
+        <input id="chat-search-input" type="text" placeholder="Search in this chat">
+        <span id="chat-search-count"></span>
+        <button id="chat-search-prev" aria-label="Previous match">&uarr;</button>
+        <button id="chat-search-next" aria-label="Next match">&darr;</button>
+        <button id="chat-search-close" aria-label="Close search">&times;</button>
       </div>
       <div id="protocol-switch">
         <button class="protocol active" data-protocol="1">Protocol 1</button>
@@ -88,6 +101,13 @@
       <div id="scroll-wrap">
         <button id="scroll-down" class="hidden" aria-label="Scroll to the latest message"><span id="scroll-badge" class="hidden"></span></button>
       </div>
+      <div id="reply-bar" class="hidden">
+        <div id="reply-bar-body">
+          <div id="reply-bar-title"></div>
+          <div id="reply-bar-text"></div>
+        </div>
+        <button id="reply-bar-close" aria-label="Cancel">&times;</button>
+      </div>
       <div id="chat-input-bar">
         <textarea id="message-input" rows="1" placeholder="Type a message"></textarea>
         <button id="send-button">Send</button>
@@ -96,17 +116,71 @@
       <div id="group-info" class="hidden">
         <div id="group-info-header">
           <button id="group-info-close" aria-label="Close"></button>
-          <h2>Group info</h2>
+          <h2>Chat info</h2>
         </div>
         <div id="group-info-avatar"></div>
+        <div class="sheet-buttons">
+          <button id="info-photo-button">Change picture</button>
+          <button id="info-photo-remove" class="ghost">Remove</button>
+        </div>
         <h2 id="group-info-name"></h2>
         <div id="group-info-count"></div>
+        <div class="sheet-buttons"><button id="pin-button" class="ghost">Pin chat</button></div>
+        <div id="nickname-row">
+          <input id="nickname-input" type="text" maxlength="24" placeholder="Nickname (only you see it)">
+          <button id="nickname-save">Save</button>
+        </div>
         <ul id="group-info-members"></ul>
       </div>
     </div>
 
+    <div id="profile-sheet" class="hidden">
+      <div class="sheet-header">
+        <button id="profile-close" aria-label="Close"></button>
+        <h2>My profile</h2>
+      </div>
+      <div id="profile-avatar" class="avatar"></div>
+      <h2 id="profile-name"></h2>
+      <div class="sheet-buttons">
+        <button id="profile-photo-button">Change picture</button>
+        <button id="profile-photo-remove" class="ghost">Remove</button>
+      </div>
+      <div class="section-label">Color theme</div>
+      <div id="theme-swatches"></div>
+      <div id="mode-switch">
+        <button id="mode-dark" class="mode">Dark</button>
+        <button id="mode-light" class="mode">Light</button>
+      </div>
+    </div>
+
+    <div id="banner" class="hidden">
+      <div id="banner-avatar" class="avatar"></div>
+      <div id="banner-body">
+        <div id="banner-title"></div>
+        <div id="banner-text"></div>
+      </div>
+    </div>
+
+    <div id="action-sheet" class="hidden">
+      <div id="action-panel">
+        <div id="action-emojis"></div>
+        <div id="action-buttons">
+          <button id="action-reply">Reply</button>
+          <button id="action-copy">Copy</button>
+          <button id="action-edit">Edit</button>
+          <button id="action-info-button">Info</button>
+          <button id="action-cancel" class="ghost">Cancel</button>
+        </div>
+        <div id="action-info" class="hidden"></div>
+      </div>
+    </div>
+
+    <input id="photo-input" type="file" accept="image/*" hidden>
+
     <script src="state/state.js"></script>
     <script src="network/network.js"></script>
+    <script src="ui/profile.js"></script>
+    <script src="ui/extras.js"></script>
     <script src="ui/ui.js"></script>
     <script type="importmap">
       {
