@@ -123,18 +123,25 @@ function sendMyPhoto() {
 }
 
 // Someone's picture arrived (live or from history).
-function applyPhotoNotice(sender, text) {
+function applyPhotoNotice(sender, text, when) {
   const payload = text.slice(PFP_PREFIX.length);
   const picture = payload ? JPEG_HEAD + payload : "";
   if (sender === myName) {
-    // my own picture, sent from another device of mine
-    if (picture && !photos[myName]) {
-      photos[myName] = picture;
-      saveProfile();
+    // my own picture (history, or another device of mine): only the NEWEST change counts,
+    // so a removed picture stays removed and an old one never comes back
+    if (when && when < (picAt[myName] || 0)) {
+      return;
     }
+    picAt[myName] = when || Date.now();
+    if (picture) {
+      photos[myName] = picture;
+    } else {
+      delete photos[myName];
+    }
+    saveProfile();
     return;
   }
-  setSharedPhoto(sender, picture);
+  setSharedPhoto(sender, picture, when);
 }
 
 // A group's picture: sent to the whole group as a hidden message, so every member sees the same one.
@@ -155,10 +162,13 @@ function sendGroupPhoto(groupName) {
   });
 }
 
-function applyGroupPhotoNotice(groupName, text) {
+function applyGroupPhotoNotice(groupName, text, when) {
   const payload = text.slice(GPIC_PREFIX.length);
+  if (when && when < (picAt[groupName] || 0)) {
+    return; // older than the picture I already have
+  }
   delete photos[groupName]; // the group's shared picture replaces any local one
-  setSharedPhoto(groupName, payload ? JPEG_HEAD + payload : "");
+  setSharedPhoto(groupName, payload ? JPEG_HEAD + payload : "", when);
 }
 
 // Acks can arrive hundreds at a time (test button), so redraw at most once per moment.
@@ -231,6 +241,13 @@ function renderChatList() {
   const visible = contacts.filter(function (contact) {
     if (leftGroups[contact.name]) {
       return false; // groups I left are gone from the list
+    }
+    if (hiddenChats[contact.name]) {
+      if ((chatLogs[contact.name] || []).length > 0 || fresh[contact.name]) {
+        delete hiddenChats[contact.name]; // something new came in: the chat is back
+      } else {
+        return false; // a chat I deleted stays out of the list
+      }
     }
     const wanted = searchText.toLowerCase();
     const matchesSearch =
@@ -359,7 +376,9 @@ function renderChatList() {
     if (contactName === currentContact && !chatScreen.classList.contains("hidden")) {
       li.classList.add("active-chat");
     }
+    const press = attachRowLongPress(li, contactName);
     li.addEventListener("click", function () {
+      if (press.consumed()) { return; } // the tap that ended a long-press
       if (swipe.allowClick()) {
         openChat(contactName);
       }
@@ -594,8 +613,9 @@ function openChat(contactName) {
   newLineIndex = newLineCount > 0 ? log.length - newLineCount : -1;
   unread[contactName] = 0;
   delete mentioned[contactName];
-  if (fresh[contactName]) {
+  if (fresh[contactName] || hiddenChats[contactName]) {
     delete fresh[contactName]; // seen now: no longer "New"
+    delete hiddenChats[contactName];
     saveProfile();
   }
   hideMentionList();
@@ -621,10 +641,15 @@ function openChat(contactName) {
   renderMessages();
   renderChatList(); // highlights the open chat on a laptop
   sendSeen(contactName);
+  showTypingFor(contactName);
 }
 
 function setTyping(on) {
   typingIndicator.classList.toggle("hidden", !on);
+  if (!on) {
+    const old = typingIndicator.querySelector(".typing-name");
+    if (old) { old.remove(); }
+  }
   messages.scrollTop = messages.scrollHeight;
 }
 
@@ -637,8 +662,13 @@ function handleIncoming(msg) {
     handleError(msg);
     return;
   }
+  if (typeof msg.id === "string" && msg.id.startsWith(TYPING_ID)) {
+    handleTyping(msg); // "someone is typing": shown as dots, never stored as a message
+    return;
+  }
   if (msg.sender !== myName) {
     lastActive[msg.sender] = Date.now();
+    clearTypingFrom(msg);
   }
   if (msg.sender === myName) {
     if (sentTimes[msg.id] !== undefined) {
@@ -675,6 +705,7 @@ function handleIncoming(msg) {
     contacts.push(group);
     markFresh(msg.receiver); // a group I did not know about yet: show it on top as "New"
     delete chatWalls[msg.receiver]; // a new group starts with my default wallpaper
+    delete chatStyle[msg.receiver];
   }
   if (group && !group.members.includes(msg.sender)) {
     group.members.push(msg.sender);
@@ -705,12 +736,12 @@ function handleIncoming(msg) {
     return;
   }
   if (text.startsWith(GPIC_PREFIX)) {
-    applyGroupPhotoNotice(msg.receiver, text);
+    applyGroupPhotoNotice(msg.receiver, text, msg.timestamp);
     refreshProfileViews();
     return;
   }
   if (text.startsWith(PFP_PREFIX)) {
-    applyPhotoNotice(msg.sender, text);
+    applyPhotoNotice(msg.sender, text, msg.timestamp);
     refreshProfileViews();
     return;
   }
@@ -721,6 +752,10 @@ function handleIncoming(msg) {
   if (deletedIds[msg.id]) {
     return;
   }
+  if (hiddenChats[key]) {
+    delete hiddenChats[key]; // a deleted chat comes back with its next message
+    saveProfile();
+  }
   chatLogs[key].push({ id: msg.id, text: parsed.text, image: parsed.image, poll: parsed.poll, votes: parsed.poll ? {} : undefined, forwarded: parsed.forwarded, vanish: parsed.vanish, reply: parsed.reply, mine: false, sender: msg.sender, time: Date.now() });
   flagIfDeleted(chatLogs[key][chatLogs[key].length - 1]); // the delete may have arrived first
 
@@ -728,7 +763,7 @@ function handleIncoming(msg) {
     renderMessages();
   } else {
     unread[key] = (unread[key] || 0) + 1;
-    if (parsed.text.includes("@" + myName)) {
+    if (mentionsMe(parsed.text, key)) {
       mentioned[key] = true;
     }
     renderChatList();
@@ -1078,6 +1113,7 @@ document.getElementById("create-group-button").addEventListener("click", functio
 
   contacts.push({ name: groupName, isGroup: true, members: members });
   delete chatWalls[groupName]; // a new group starts with my default wallpaper
+  delete chatStyle[groupName];
   delete leftGroups[groupName];
   markFresh(groupName);
   joinGroup(groupName, members);
@@ -1265,8 +1301,11 @@ function openInfo(name, chat) {
   setAvatar(document.getElementById("group-info-avatar"), name);
   document.getElementById("group-info-name").textContent = displayName(name, infoChat);
   document.getElementById("nickname-input").value = nicknames[nickKey(name, infoChat)] || "";
-  document.getElementById("pin-button").textContent = pinned[name] ? "Unpin chat" : "Pin chat";
-  document.getElementById("vanish-button").textContent = vanishOn[name] ? "Vanish mode: on" : "Vanish mode";
+  setTile("pin-button", pinned[name] ? "Pinned" : "Pin chat", pinned[name], pinned[name] ? "unpin" : "pin");
+  setTile("vanish-button", "Disappearing messages", vanishOn[name]);
+  const nickVal = nicknames[nickKey(name, infoChat)] || "";
+  document.getElementById("nickname-value").textContent = nickVal || "Not set";
+  document.getElementById("nickname-editor").classList.add("hidden");
   document.getElementById("pin-button").classList.toggle("hidden", !contacts.some(function (c) { return c.name === name; }));
   const list = document.getElementById("group-info-members");
   list.innerHTML = "";
@@ -1297,14 +1336,15 @@ function openInfo(name, chat) {
   } else {
     count.textContent = "@" + name;
   }
-  document.getElementById("mute-button").textContent = muted[name] ? "Unmute chat" : "Mute chat";
+  setTile("mute-button", muted[name] ? "Unmute" : "Mute", muted[name], muted[name] ? "bell" : "bell-off");
   document.getElementById("info-photo-hint").textContent = isGroup ? "A new group picture is shown to everyone in the group." : "Only you see this picture.";
   const own = infoChat === name; // the chat's own sheet (not a member picked from a group)
-  document.getElementById("pin-button").parentElement.classList.toggle("hidden", !own);
-  document.getElementById("chat-wall-section").classList.toggle("hidden", !own);
+  ["info-tiles", "privacy-card", "privacy-heading", "chat-theme-button"].forEach(function (id) {
+    document.getElementById(id).classList.toggle("hidden", !own);
+  });
+  document.getElementById("group-info-members").classList.toggle("hidden", !isGroup);
   if (own) {
     fillMedia(name);
-    drawChatWallpaperOptions(name);
   } else {
     document.getElementById("media-section").classList.add("hidden");
   }
@@ -1316,6 +1356,18 @@ document.getElementById("chat-title-box").addEventListener("click", function () 
   openInfo(currentContact);
 });
 document.getElementById("group-info-close").addEventListener("click", closeGroupInfo);
+
+document.getElementById("nickname-toggle").addEventListener("click", function () {
+  const ed = document.getElementById("nickname-editor");
+  ed.classList.toggle("hidden");
+  if (!ed.classList.contains("hidden")) { document.getElementById("nickname-input").focus(); }
+});
+
+// "Search" on the info page: go back to the chat and open its search bar
+document.getElementById("search-info-button").addEventListener("click", function () {
+  closeGroupInfo();
+  document.getElementById("chat-search-button").click();
+});
 
 document.getElementById("nickname-save").addEventListener("click", function () {
   setNickname(infoTarget, document.getElementById("nickname-input").value, infoChat);
@@ -1330,9 +1382,18 @@ document.getElementById("nickname-save").addEventListener("click", function () {
 
 document.getElementById("pin-button").addEventListener("click", function () {
   togglePin(infoTarget);
-  document.getElementById("pin-button").textContent = pinned[infoTarget] ? "Unpin chat" : "Pin chat";
+  setTile("pin-button", pinned[infoTarget] ? "Pinned" : "Pin chat", pinned[infoTarget], pinned[infoTarget] ? "unpin" : "pin");
   renderChatList();
 });
+
+// The four quick buttons on the info page: label, icon and an "on" highlight.
+function setTile(id, text, on, icon) {
+  const b = document.getElementById(id);
+  if (!b) { return; }
+  b.querySelector("span").textContent = text;
+  b.classList.toggle("on", !!on);
+  if (icon) { b.querySelector("use").setAttribute("href", "#i-" + icon); }
+}
 
 function isGroupName(name) {
   return contacts.some(function (c) { return c.name === name && c.isGroup; });
@@ -1387,6 +1448,23 @@ function drawProfileSheet() {
     });
     box.appendChild(sw);
   });
+  // lots more colors: the whole app is re-colored from the one you pick
+  const grid = document.getElementById("theme-grid");
+  grid.innerHTML = "";
+  MORE_COLORS.forEach(function (hex) {
+    const dot = document.createElement("button");
+    dot.type = "button";
+    dot.className = "theme-dot" + (now.theme === "custom" && (now.color || "").toLowerCase() === hex ? " selected" : "");
+    dot.style.background = hex;
+    dot.setAttribute("aria-label", hex);
+    dot.addEventListener("click", function () {
+      applyTheme("custom", currentTheme().mode, hex);
+      drawProfileSheet();
+      refreshProfileViews();
+    });
+    grid.appendChild(dot);
+  });
+
   document.getElementById("mode-dark").classList.toggle("active", now.mode === "dark");
   document.getElementById("mode-light").classList.toggle("active", now.mode === "light");
 }
@@ -1402,7 +1480,7 @@ document.getElementById("profile-close").addEventListener("click", function () {
 
 ["dark", "light"].forEach(function (mode) {
   document.getElementById("mode-" + mode).addEventListener("click", function () {
-    applyTheme(currentTheme().theme, mode);
+    applyTheme(currentTheme().theme, mode, currentTheme().color);
     drawProfileSheet();
     refreshProfileViews();
   });
@@ -1590,6 +1668,9 @@ async function loadHistory() {
     }
     const data = await res.json();
     (data.messages || []).forEach(function (m) {
+      if (String(m.id).startsWith(TYPING_ID)) {
+        return; // old typing signals saved by the server: not messages
+      }
       const mine = m.sender === myName;
       const key = (mine || m.isGroup) ? m.receiver : m.sender;
       if (!chatLogs[key]) {
@@ -1610,11 +1691,11 @@ async function loadHistory() {
         return;
       }
       if (text.startsWith(GPIC_PREFIX)) {
-        applyGroupPhotoNotice(m.receiver, text);
+        applyGroupPhotoNotice(m.receiver, text, m.timestamp);
         return;
       }
       if (text.startsWith(PFP_PREFIX)) {
-        applyPhotoNotice(m.sender, text);
+        applyPhotoNotice(m.sender, text, m.timestamp);
         return;
       }
       if (text.startsWith(VAN_PREFIX)) {
@@ -1624,6 +1705,9 @@ async function loadHistory() {
         return;
       }
       const parsed = splitReply(text);
+      if (m.timestamp <= (clearedAt[key] || 0)) {
+        return; // I cleared this chat after that message
+      }
       if (deletedIds[m.id]) {
         return;
       }

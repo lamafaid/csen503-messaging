@@ -12,6 +12,7 @@
   </head>
   <body>
     <svg id="sprite" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></symbol>
 <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></symbol>
 <symbol id="i-ghost" viewBox="0 0 24 24"><path d="M5 21V11a7 7 0 0 1 14 0v10l-2.5-2-2 2-2.5-2-2.5 2-2-2z"/><path d="M9.5 11v.01M14.5 11v.01"/></symbol>
@@ -139,6 +140,7 @@
           <button id="header-vanish" class="icon-btn" aria-label="Vanish mode"><svg class="i"><use href="#i-ghost"/></svg></button>
           <button id="chat-search-button" class="icon-btn" aria-label="Search in this chat"><svg class="i"><use href="#i-search"/></svg></button>
           <button id="header-info" class="icon-btn" aria-label="Chat info"><svg class="i"><use href="#i-info"/></svg></button>
+          <button id="header-theme" class="icon-btn" aria-label="Chat theme"><svg class="i"><use href="#i-palette"/></svg></button>
           <button id="header-tools" class="icon-btn" aria-label="Protocol and test tools"><svg class="i"><use href="#i-sliders"/></svg></button>
         </div>
       </div>
@@ -202,38 +204,50 @@
       <div id="group-info" class="hidden">
         <div id="group-info-header">
           <button id="group-info-close" class="icon-btn" aria-label="Close"><svg class="i"><use href="#i-back"/></svg></button>
-          <h2>Chat info</h2>
+          <h2>Details</h2>
         </div>
         <div id="group-info-avatar"></div>
-        <div class="sheet-buttons">
-          <button id="info-photo-button">Change picture</button>
-          <button id="info-photo-remove" class="ghost">Remove</button>
-        </div>
-        <div id="info-photo-hint" class="field-hint"></div>
         <h2 id="group-info-name"></h2>
         <div id="group-info-count"></div>
+        <div class="info-photo-links">
+          <button id="info-photo-button" class="link-btn">Change picture</button>
+          <button id="info-photo-remove" class="link-btn">Remove</button>
+        </div>
+        <div id="info-photo-hint" class="field-hint"></div>
         <div id="group-desc" class="hidden"></div>
-        <div class="sheet-buttons"><button id="pin-button" class="ghost">Pin chat</button><button id="mute-button" class="ghost">Mute chat</button><button id="vanish-button" class="ghost">Vanish mode</button></div>
-        <div id="group-edit" class="hidden">
+        <div id="info-tiles">
+          <button id="search-info-button" class="tile"><svg class="i"><use href="#i-search"/></svg><span>Search</span></button>
+          <button id="mute-button" class="tile"><svg class="i"><use href="#i-bell-off"/></svg><span>Mute</span></button>
+        </div>
+        <div id="group-edit" class="info-card hidden">
+          <div class="section-label">Group details</div>
           <input id="group-title-input" type="text" maxlength="40" placeholder="Group name (everyone sees it)">
           <textarea id="group-desc-input" maxlength="200" rows="2" placeholder="Group description (everyone sees it)"></textarea>
-          <button id="group-edit-save">Save group details</button>
+          <button id="group-edit-save">Save for everyone</button>
         </div>
-        <div id="group-actions" class="sheet-buttons hidden"><button id="add-members-button" class="ghost">Add members</button><button id="leave-group-button" class="ghost danger">Leave group</button></div>
-        <div id="nickname-row">
-          <input id="nickname-input" type="text" maxlength="24" placeholder="Nickname (only you see it)">
-          <button id="nickname-save">Save</button>
+        <div class="section-label info-heading">Customize</div>
+        <div id="customize-card" class="info-card list-card">
+          <button id="chat-theme-button" class="row-btn"><svg class="i"><use href="#i-palette"/></svg><span>Theme</span><svg class="i chev"><use href="#i-back"/></svg></button>
+          <div id="nickname-row">
+            <button id="nickname-toggle" class="row-btn"><svg class="i"><use href="#i-pencil"/></svg><span>Nickname</span><em id="nickname-value"></em><svg class="i chev"><use href="#i-back"/></svg></button>
+            <div id="nickname-editor" class="inline hidden"><input id="nickname-input" type="text" maxlength="24" placeholder="Only you see it"><button id="nickname-save">Save</button></div>
+          </div>
         </div>
-        <ul id="group-info-members"></ul>
-        <div id="chat-wall-section" class="hidden">
-          <div class="section-label">Wallpaper for this chat</div>
-          <div id="chat-wall-options"></div>
+        <div id="privacy-heading" class="section-label info-heading">Privacy and chat</div>
+        <div id="privacy-card" class="info-card list-card">
+          <button id="vanish-button" class="row-btn"><svg class="i"><use href="#i-ghost"/></svg><span>Disappearing messages</span><i class="switch"></i></button>
+          <button id="pin-button" class="row-btn"><svg class="i"><use href="#i-pin"/></svg><span>Pin chat</span><i class="switch"></i></button>
         </div>
         <div id="media-section" class="hidden">
           <div class="section-label">Photos and GIFs</div>
           <div id="media-grid"></div>
           <div class="section-label">Links</div>
           <ul id="links-list"></ul>
+        </div>
+        <ul id="group-info-members"></ul>
+        <div id="group-actions" class="info-card list-card hidden">
+          <button id="add-members-button" class="row-btn"><svg class="i"><use href="#i-users"/></svg><span>Add members</span></button>
+          <button id="leave-group-button" class="row-btn danger"><svg class="i"><use href="#i-logout"/></svg><span>Leave group</span></button>
         </div>
       </div>
     </div>
@@ -247,20 +261,35 @@
       </div>
       <div id="profile-avatar" class="avatar"></div>
       <h2 id="profile-name"></h2>
-      <div class="sheet-buttons">
-        <button id="profile-photo-button">Change picture</button>
-        <button id="profile-photo-remove" class="ghost">Remove</button>
+      <div class="info-photo-links">
+        <button id="profile-photo-button" class="link-btn">Change picture</button>
+        <button id="profile-photo-remove" class="link-btn">Remove</button>
       </div>
-      <div class="section-label">Color theme</div>
-      <div id="theme-swatches"></div>
-      <div id="mode-switch">
-        <button id="mode-dark" class="mode">Dark</button>
-        <button id="mode-light" class="mode">Light</button>
+
+      <div class="section-label info-heading">Appearance</div>
+      <div class="info-card profile-card">
+        <div id="mode-switch" class="seg">
+          <button id="mode-dark" class="mode">Dark</button>
+          <button id="mode-light" class="mode">Light</button>
+        </div>
+        <div class="card-title">App color</div>
+        <div id="color-grid">
+          <div id="theme-swatches"></div>
+          <div id="theme-grid"></div>
+        </div>
       </div>
-      <div class="section-label">Default chat wallpaper</div>
-      <div id="wall-options"></div>
-      <div class="sheet-buttons"><button id="starred-button" class="ghost"><svg class="i"><use href="#i-star"/></svg> Starred messages</button></div>
-      <div class="sheet-buttons"><button id="logout-button" class="ghost danger"><svg class="i"><use href="#i-logout"/></svg> Log out</button></div>
+
+      <div class="section-label info-heading">Chats</div>
+      <div class="info-card list-card">
+        <button class="fold-head row-btn" data-fold="wall-options"><svg class="i"><use href="#i-palette"/></svg><span>Default chat wallpaper</span><svg class="i chev"><use href="#i-back"/></svg></button>
+        <div id="wall-options" class="fold-body hidden"></div>
+        <button id="starred-button" class="row-btn"><svg class="i"><use href="#i-star"/></svg><span>Starred messages</span><svg class="i chev"><use href="#i-back"/></svg></button>
+      </div>
+
+      <div class="section-label info-heading">Account</div>
+      <div class="info-card list-card">
+        <button id="logout-button" class="row-btn danger"><svg class="i"><use href="#i-logout"/></svg><span>Log out</span></button>
+      </div>
     </div>
 
     <div id="banner" class="hidden">
@@ -278,10 +307,11 @@
           <button id="action-reply"><svg class="i"><use href="#i-reply"/></svg><span>Reply</span></button>
           <button id="action-forward"><svg class="i"><use href="#i-forward"/></svg><span>Forward</span></button>
           <button id="action-star"><svg class="i"><use href="#i-star"/></svg><span>Star</span></button>
+          <button id="action-translate"><svg class="i"><use href="#i-globe"/></svg><span>Translate</span></button>
           <button id="action-copy"><svg class="i"><use href="#i-copy"/></svg><span>Copy</span></button>
           <button id="action-edit"><svg class="i"><use href="#i-pencil"/></svg><span>Edit</span></button>
           <button id="action-info-button"><svg class="i"><use href="#i-info"/></svg><span>Info</span></button>
-          <button id="action-pin"><svg class="i"><use href="#i-pin"/></svg><span>Pin message</span></button>
+          <button id="action-pin"><svg class="i"><use href="#i-pin"/></svg><span>Pin</span></button>
           <button id="action-delete" class="danger"><svg class="i"><use href="#i-trash"/></svg><span>Delete for me</span></button>
           <button id="action-delete-all" class="danger"><svg class="i"><use href="#i-trash"/></svg><span>Delete for everyone</span></button>
           <button id="action-cancel" class="ghost">Cancel</button>
@@ -292,6 +322,11 @@
 
     <div id="emoji-panel" class="hidden">
       <div id="emoji-box">
+        <div id="emoji-preview" class="hidden">
+          <div id="emoji-preview-text"></div>
+          <button id="emoji-backspace" class="icon-btn" aria-label="Delete last character"><svg class="i"><use href="#i-back"/></svg></button>
+          <button id="emoji-send" class="icon-btn" aria-label="Send"><svg class="i"><use href="#i-send"/></svg></button>
+        </div>
         <div id="emoji-top">
           <div id="emoji-search-wrap"><svg class="i"><use href="#i-search"/></svg><input id="emoji-search" type="text" placeholder="Search emoji"></div>
           <button id="emoji-close" class="icon-btn" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button>
@@ -307,6 +342,41 @@
         <h2>Starred messages</h2>
       </div>
       <ul id="starred-list"></ul>
+    </div>
+
+    <div id="peek-sheet" class="hidden">
+      <div id="peek-box">
+        <div id="peek-card">
+          <div id="peek-head"><div id="peek-avatar" class="avatar"></div><div id="peek-name"></div></div>
+          <div id="peek-msgs"></div>
+        </div>
+        <div id="peek-actions">
+          <button id="peek-open"><svg class="i"><use href="#i-chat"/></svg><span>Open chat</span></button>
+          <button id="peek-read"><svg class="i"><use href="#i-read"/></svg><span>Mark as read</span></button>
+          <button id="peek-mute"><svg class="i"><use href="#i-bell-off"/></svg><span>Mute</span></button>
+          <button id="peek-clear" class="danger"><svg class="i"><use href="#i-close"/></svg><span>Clear chat</span></button>
+          <button id="peek-delete" class="danger"><svg class="i"><use href="#i-trash"/></svg><span>Delete chat</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="theme-sheet" class="hidden">
+      <div id="theme-box">
+        <div id="forward-top"><span id="theme-title">Chat theme</span><button id="theme-close" aria-label="Close">&times;</button></div>
+        <div id="theme-preview"></div>
+        <div class="seg" id="theme-tabs">
+          <button id="theme-tab-bubbles" class="active">My bubbles</button>
+          <button id="theme-tab-wall">Wallpaper</button>
+        </div>
+        <div id="theme-pane-bubbles">
+          <div id="theme-sent" class="theme-row"></div>
+          <div id="theme-custom-sent" class="hidden"></div>
+        </div>
+        <div id="theme-pane-wall" class="hidden">
+          <div id="theme-wall-options"></div>
+        </div>
+        <button id="theme-reset" class="ghost">Reset this chat's theme</button>
+      </div>
     </div>
 
     <div id="forward-sheet" class="hidden">
@@ -325,6 +395,16 @@
         <input class="poll-opt" type="text" maxlength="60" placeholder="Option 3 (optional)">
         <input class="poll-opt" type="text" maxlength="60" placeholder="Option 4 (optional)">
         <button id="poll-create">Send poll</button>
+      </div>
+    </div>
+
+    <div id="translate-sheet" class="hidden">
+      <div id="translate-box">
+        <div id="translate-top"><span>Translate</span><button id="translate-close" aria-label="Close">&times;</button></div>
+        <div id="translate-original"></div>
+        <label id="translate-lang-row"><span>Translate to</span><select id="translate-lang"></select></label>
+        <div id="translate-result">…</div>
+        <button id="translate-copy" class="hidden">Copy translation</button>
       </div>
     </div>
 

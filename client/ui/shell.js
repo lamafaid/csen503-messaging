@@ -104,12 +104,13 @@ function hideSkeleton(force) {
 // ----- sheets -----
 
 const ALL_SHEETS = ["profile-sheet", "starred-sheet", "new-chat-sheet", "group-info", "action-sheet",
-  "forward-sheet", "poll-sheet", "emoji-panel", "gif-panel", "ctx-menu", "image-viewer"];
+  "forward-sheet", "theme-sheet", "peek-sheet", "translate-sheet", "poll-sheet", "emoji-panel", "gif-panel", "ctx-menu", "image-viewer"];
 
 function closeAllSheets() {
   ALL_SHEETS.forEach(function (id) {
     document.getElementById(id).classList.add("hidden");
   });
+  closeChatTheme();
   closeChatTools();
   closeAttachMenu();
 }
@@ -239,6 +240,28 @@ function addMenuItem(menu, icon, label, fn, danger) {
   menu.appendChild(b);
 }
 
+// a red item that needs a second click before it does anything
+function addConfirmItem(menu, icon, label, fn) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "ctx-item danger";
+  b.innerHTML = menuIcon(icon) + "<span></span>";
+  const span = b.querySelector("span");
+  span.textContent = label;
+  let armed = false;
+  b.addEventListener("click", function (event) {
+    event.stopPropagation();
+    if (!armed) {
+      armed = true;
+      span.textContent = "Click again to confirm";
+      return;
+    }
+    closeMenu();
+    fn();
+  });
+  menu.appendChild(b);
+}
+
 function addMenuLine(menu) {
   const line = document.createElement("div");
   line.className = "ctx-line";
@@ -314,6 +337,9 @@ function openMessageMenu(message, x, y) {
   if (!message.image && !message.poll) {
     addMenuItem(ctxMenu, "copy", "Copy text", function () { runAction(message, "action-copy"); });
   }
+  if (!message.image && !message.poll) {
+    addMenuItem(ctxMenu, "globe", "Translate", function () { runAction(message, "action-translate"); });
+  }
   if (message.mine && !message.image && !message.poll && message.status !== "sending" && message.status !== "failed") {
     addMenuItem(ctxMenu, "pencil", "Edit", function () { runAction(message, "action-edit"); });
   }
@@ -336,6 +362,7 @@ function openMessageMenu(message, x, y) {
 function openRowMenu(name, x, y) {
   closeMenu();
   addMenuItem(ctxMenu, "chat", "Open chat", function () { openChat(name); });
+  addMenuItem(ctxMenu, "search", "Preview and manage", function () { openPeek(name); });
   addMenuItem(ctxMenu, pinned[name] ? "unpin" : "pin", pinned[name] ? "Unpin chat" : "Pin chat", function () {
     togglePin(name);
     renderChatList();
@@ -344,12 +371,16 @@ function openRowMenu(name, x, y) {
     unread[name] = unread[name] > 0 ? 0 : 1;
     renderChatList();
   });
+  addMenuItem(ctxMenu, "palette", "Chat theme", function () { openChatTheme(name); });
   addMenuItem(ctxMenu, muted[name] ? "bell" : "bell-off", muted[name] ? "Unmute chat" : "Mute chat", function () { toggleMute(name); });
   addMenuItem(ctxMenu, "ghost", vanishOn[name] ? "Turn off vanish mode" : "Turn on vanish mode", function () { toggleVanish(name); });
   addMenuItem(ctxMenu, "info", "Chat info", function () {
     openChat(name);
     openInfo(name);
   });
+  addMenuLine(ctxMenu);
+  addConfirmItem(ctxMenu, "close", "Clear chat", function () { clearChat(name); });
+  addConfirmItem(ctxMenu, "trash", "Delete chat", function () { deleteChat(name); });
   showMenuAt(x, y);
 }
 
@@ -398,7 +429,7 @@ document.addEventListener("scroll", closeMenu, true);
 // Laptop: a dialog (profile, starred, new group) closes when you click on the dark area outside it.
 document.addEventListener("mousedown", function (event) {
   if (window.innerWidth < 900) { return; }
-  if (event.target.closest("#profile-sheet, #starred-sheet, #new-group-screen, #action-sheet, #forward-sheet, #poll-sheet, #emoji-panel, #gif-panel, #ctx-menu, #new-chat-sheet, #image-viewer, #banner, #toast")) { return; }
+  if (event.target.closest("#profile-sheet, #starred-sheet, #new-group-screen, #action-sheet, #forward-sheet, #poll-sheet, #translate-sheet, #emoji-panel, #gif-panel, #ctx-menu, #new-chat-sheet, #image-viewer, #banner, #toast")) { return; }
   ["profile-sheet", "starred-sheet"].forEach(function (id) {
     document.getElementById(id).classList.add("hidden");
   });

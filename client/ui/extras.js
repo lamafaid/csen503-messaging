@@ -522,17 +522,18 @@ function openActions(message) {
   );
   document.getElementById("action-forward").classList.toggle("hidden", !!(message.vanish || message.poll));
   document.getElementById("action-copy").classList.toggle("hidden", !!(message.image || message.poll));
+  document.getElementById("action-translate").classList.toggle("hidden", !!(message.image || message.poll || message.deleted));
   document.querySelector("#action-star span").textContent = starred[message.id] ? "Unstar" : "Star";
   document.getElementById("action-star").classList.toggle("hidden", !!message.vanish);
   const gone = !!message.deleted; // a deleted message only offers "Delete for me"
   if (gone) {
-    ["action-forward", "action-star", "action-copy", "action-edit"].forEach(function (id) {
+    ["action-forward", "action-star", "action-copy", "action-edit", "action-translate"].forEach(function (id) {
       document.getElementById(id).classList.add("hidden");
     });
   }
   const pinBtn = document.getElementById("action-pin");
   pinBtn.classList.toggle("hidden", !canPinMessage(message));
-  pinBtn.querySelector("span").textContent = chatPins[currentContact] && chatPins[currentContact].id === message.id ? "Unpin message" : "Pin message";
+  pinBtn.querySelector("span").textContent = chatPins[currentContact] && chatPins[currentContact].id === message.id ? "Unpin" : "Pin";
   document.getElementById("action-reply").classList.toggle("hidden", gone);
   document.getElementById("action-info-button").classList.toggle("hidden", gone);
   document.getElementById("action-delete-all").classList.toggle("hidden", !canDeleteForAll(message));
@@ -593,13 +594,57 @@ function showBanner(chatKey, sender, text) {
     (isGroup ? displayName(sender, chatKey) + ": " : "") + snippetOf(text);
   setAvatar(document.getElementById("banner-avatar"), chatKey);
   banner.onclick = function () {
+    if (banner.dataset.swiped === "1") { return; } // that was a swipe, not a tap
     banner.classList.add("hidden");
     openChat(chatKey);
   };
+  banner.style.animation = "";
+  banner.style.transform = "";
+  banner.style.opacity = "";
+  banner.style.transition = "";
   banner.classList.remove("hidden");
   clearTimeout(bannerTimer);
-  bannerTimer = setTimeout(function () { banner.classList.add("hidden"); }, 4000);
+  bannerTimer = setTimeout(function () { banner.classList.add("hidden"); }, 4500);
 }
+
+// Swipe a banner up (or flick it away) to get it out of the way.
+(function () {
+  const banner = document.getElementById("banner");
+  let y0 = 0, dy = 0, active = false;
+  banner.addEventListener("touchstart", function (e) {
+    y0 = e.touches[0].clientY;
+    dy = 0;
+    active = true;
+    banner.dataset.swiped = "0";
+    clearTimeout(bannerTimer);
+    banner.style.animation = "none";
+    banner.style.transition = "none";
+  }, { passive: true });
+  banner.addEventListener("touchmove", function (e) {
+    if (!active) { return; }
+    dy = Math.min(0, e.touches[0].clientY - y0);
+    if (dy < -6) { banner.dataset.swiped = "1"; }
+    banner.style.transform = "translateX(-50%) translateY(" + dy + "px)";
+    banner.style.opacity = String(Math.max(0.2, 1 + dy / 110));
+  }, { passive: true });
+  function end() {
+    if (!active) { return; }
+    active = false;
+    banner.style.transition = "transform 0.22s var(--ease), opacity 0.22s";
+    if (dy < -34) {
+      banner.style.transform = "translateX(-50%) translateY(-140px)";
+      banner.style.opacity = "0";
+      setTimeout(function () { banner.classList.add("hidden"); }, 220);
+    } else {
+      banner.style.transform = "translateX(-50%)";
+      banner.style.opacity = "1";
+      bannerTimer = setTimeout(function () { banner.classList.add("hidden"); }, 3000);
+    }
+    setTimeout(function () { banner.dataset.swiped = "0"; }, 350);
+  }
+  banner.addEventListener("touchend", end, { passive: true });
+  banner.addEventListener("touchcancel", end, { passive: true });
+})();
 
 // ----- online dot -----
 // Best case the server tells us who is connected (GET /api/online). If it cannot,
@@ -892,6 +937,26 @@ document.getElementById("gif-search").addEventListener("input", function (event)
 let emojiTarget = null; // the message being reacted to, or null = insert into the message box
 let emojiTab = "recent";
 
+// The picker covers the message box, so it shows the typed text itself (with delete and send).
+function updateEmojiPreview() {
+  const box = document.getElementById("emoji-preview");
+  box.classList.toggle("hidden", !!emojiTarget);
+  if (emojiTarget) { return; }
+  const text = document.getElementById("message-input").value;
+  const el = document.getElementById("emoji-preview-text");
+  el.textContent = text || "Your message appears here";
+  el.classList.toggle("empty", !text);
+  el.scrollTop = el.scrollHeight;
+}
+
+function afterComposeChange() {
+  const input = document.getElementById("message-input");
+  drafts[currentContact] = input.value;
+  autosizeInput();
+  document.getElementById("send-button").classList.toggle("ready", input.value.trim() !== "");
+  updateEmojiPreview();
+}
+
 function pickEmoji(em) {
   rememberEmoji(em);
   if (emojiTarget) {
@@ -902,12 +967,21 @@ function pickEmoji(em) {
     const pos = input.selectionStart === undefined ? input.value.length : input.selectionStart;
     input.value = input.value.slice(0, pos) + em + input.value.slice(input.selectionEnd);
     input.setSelectionRange(pos + em.length, pos + em.length);
-    drafts[currentContact] = input.value;
-    autosizeInput();
-    document.getElementById("send-button").classList.toggle("ready", input.value.trim() !== "");
+    afterComposeChange();
     drawEmojiGrid(); // the "recent" tab gets this emoji
   }
 }
+
+document.getElementById("emoji-backspace").addEventListener("click", function () {
+  const input = document.getElementById("message-input");
+  input.value = Array.from(input.value).slice(0, -1).join("");
+  afterComposeChange();
+});
+
+document.getElementById("emoji-send").addEventListener("click", function () {
+  document.getElementById("emoji-panel").classList.add("hidden");
+  document.getElementById("send-button").click();
+});
 
 function drawEmojiTabs() {
   const tabs = document.getElementById("emoji-tabs");
@@ -976,6 +1050,7 @@ function openEmojiPanel(message) {
   emojiTab = recentEmojis().length ? "recent" : "smileys";
   drawEmojiTabs();
   drawEmojiGrid();
+  updateEmojiPreview();
   document.getElementById("emoji-panel").classList.remove("hidden");
   if (FINE_POINTER) { document.getElementById("emoji-search").focus(); }
 }
@@ -1218,8 +1293,7 @@ function updateVanishUI() {
   if (on) {
     refreshGhosts();
   }
-  const btn = document.getElementById("vanish-button");
-  if (btn) { btn.textContent = vanishOn[infoTarget] ? "Vanish mode: on" : "Vanish mode"; }
+  setTile("vanish-button", "Disappearing messages", vanishOn[infoTarget]);
   document.getElementById("header-vanish").classList.toggle("on", on);
 }
 
@@ -1243,45 +1317,75 @@ document.getElementById("vanish-button").addEventListener("click", function () {
   updateVanishUI();
 });
 
+// Turning vanish mode on or off by swiping up must be DELIBERATE, not an accident of scrolling:
+//  - the swipe has to start while the chat is already at the very bottom (and the keyboard is closed)
+//  - it needs a long, slow pull (not a flick), mostly straight up
+//  - when the circle is full you must keep holding for a moment, then release
 (function () {
   const area = document.getElementById("messages");
   const ring = document.getElementById("swipe-ring");
   const fg = document.getElementById("ring-fg");
   const label = document.getElementById("swipe-ring-label");
   const LENGTH = 2 * Math.PI * 18;
-  const NEEDED = 110; // pixels of swipe to fill the circle
+  const NEEDED = 170;     // pixels of pull to fill the circle
+  const SHOW_AFTER = 40;  // the circle only appears after this much pull
+  const HOLD_MS = 350;    // how long to keep holding once it is full
+  const MAX_DRIFT = 45;   // sideways movement that cancels it
   fg.style.strokeDasharray = LENGTH;
-  let startY = 0, atBottom = false, progress = 0;
+  let startY = 0, startX = 0, startT = 0, startScroll = 0, atBottom = false, progress = 0, armed = false, cancelled = false, holdTimer = null;
 
-  function hideRing() {
+  function reset() {
     ring.classList.add("hidden");
+    ring.classList.remove("full");
     progress = 0;
+    armed = false;
+    clearTimeout(holdTimer);
+    holdTimer = null;
   }
 
   area.addEventListener("touchstart", function (e) {
+    reset();
     startY = e.touches[0].clientY;
-    atBottom = area.scrollTop + area.clientHeight >= area.scrollHeight - 6;
-    progress = 0;
+    startX = e.touches[0].clientX;
+    startT = Date.now();
+    startScroll = area.scrollTop;
+    cancelled = document.body.classList.contains("typing") || e.touches.length > 1;
+    atBottom = area.scrollTop + area.clientHeight >= area.scrollHeight - 2;
   }, { passive: true });
 
   area.addEventListener("touchmove", function (e) {
-    if (!atBottom || !currentContact) { return; }
+    if (cancelled || !atBottom || !currentContact) { return; }
+    if (startY - e.touches[0].clientY > SHOW_AFTER && e.cancelable) { e.preventDefault(); } // stop the phone's own bounce from cancelling the swipe
     const dy = startY - e.touches[0].clientY; // positive when swiping up
-    if (dy < 14) { hideRing(); return; }
-    progress = Math.min(1, dy / NEEDED);
+    const drift = Math.abs(e.touches[0].clientX - startX);
+    if (drift > MAX_DRIFT || area.scrollTop < startScroll - 2) { cancelled = true; reset(); return; }
+    if (dy < SHOW_AFTER) { reset(); return; }
+    progress = Math.min(1, (dy - SHOW_AFTER) / (NEEDED - SHOW_AFTER));
     fg.style.strokeDashoffset = LENGTH * (1 - progress);
-    ring.classList.toggle("full", progress >= 1);
-    label.textContent = progress >= 1 ? "Release" : (vanishOn[currentContact] ? "Swipe up to leave vanish mode" : "Swipe up for vanish mode");
+    if (progress >= 1 && !holdTimer && !armed) {
+      label.textContent = "Keep holding…";
+      holdTimer = setTimeout(function () {
+        armed = true;
+        ring.classList.add("full");
+        label.textContent = "Let go now";
+      }, HOLD_MS);
+    } else if (progress < 1) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+      armed = false;
+      ring.classList.remove("full");
+      label.textContent = vanishOn[currentContact] ? "Keep pulling to leave vanish mode" : "Keep pulling for vanish mode";
+    }
     ring.classList.remove("hidden");
-  }, { passive: true });
+  }, { passive: false });
 
   function release() {
-    const done = progress >= 1;
-    hideRing();
+    const done = (armed || progress >= 1) && !cancelled && Date.now() - startT > 600;
+    reset();
     if (done && currentContact) { toggleVanish(currentContact); }
   }
   area.addEventListener("touchend", release, { passive: true });
-  area.addEventListener("touchcancel", hideRing, { passive: true });
+  area.addEventListener("touchcancel", reset, { passive: true });
 })();
 
 
@@ -1451,6 +1555,7 @@ function hideMentionList() {
 document.getElementById("message-input").addEventListener("input", function () {
   const input = this;
   const members = groupMembers();
+  const people = members.length > 0 ? ["everyone"].concat(members) : members; // groups can also @everyone
   const box = document.getElementById("mention-list");
   const before = input.value.slice(0, input.selectionStart);
   const m = /(^|\s)@([^\s@]*)$/.exec(before);
@@ -1459,7 +1564,7 @@ document.getElementById("message-input").addEventListener("input", function () {
     return;
   }
   const typed = m[2].toLowerCase();
-  const matches = members.filter(function (n) {
+  const matches = people.filter(function (n) {
     return n.toLowerCase().startsWith(typed) || displayName(n, currentContact).toLowerCase().startsWith(typed);
   }).slice(0, 5);
   if (matches.length === 0) {
@@ -1475,7 +1580,7 @@ document.getElementById("message-input").addEventListener("input", function () {
     setAvatar(av, n);
     b.appendChild(av);
     const label = document.createElement("span");
-    label.textContent = displayName(n, currentContact) === n ? n : displayName(n, currentContact) + "  @" + n;
+    label.textContent = n === "everyone" ? "everyone (notify the whole group)" : displayName(n, currentContact) === n ? n : displayName(n, currentContact) + "  @" + n;
     b.appendChild(label);
     b.addEventListener("mousedown", function (event) { event.preventDefault(); }); // keep the keyboard open
     b.addEventListener("click", function () {
@@ -1502,6 +1607,7 @@ function renderBodyText(div, message) {
   const known = {};
   contacts.forEach(function (c) { known[c.name] = true; });
   known[myName] = true;
+  if (isGroupChat(message)) { known.everyone = true; }
   let last = 0;
   const re = /@([^\s@]+)/g;
   let m;
@@ -1510,7 +1616,7 @@ function renderBodyText(div, message) {
     if (!known[name]) { continue; }
     div.append(text.slice(last, m.index));
     const span = document.createElement("span");
-    span.className = "mention" + (name === myName ? " me" : "");
+    span.className = "mention" + (name === myName || name === "everyone" ? " me" : "");
     span.textContent = "@" + name;
     div.appendChild(span);
     last = m.index + 1 + name.length;
@@ -1613,18 +1719,20 @@ document.getElementById("poll-create").addEventListener("click", function () {
 
 // target = null: my default wallpaper.  target = a chat name: only that chat.
 // A wallpaper is one base (Colors / photo) plus one optional pattern on top: pick one of each.
-function drawWallpaperChoices(box, target) {
+function drawWallpaperChoices(box, target, after) {
   box.innerHTML = "";
   const hasOwn = !target || !!chatWalls[target];
   const current = normWall(target ? (chatWalls[target] || wallpaper) : wallpaper);
   function setBase(kind, value) {
     if (target) { setChatWallpaper(target, kind, value); } else { setWallpaper(kind, value); }
-    drawWallpaperChoices(box, target);
+    drawWallpaperChoices(box, target, after);
+    if (after) { after(); }
   }
   function setPattern(id) {
     const next = current.pattern === id ? "" : id; // tapping the chosen pattern again turns it off
     if (target) { setChatWallpaper(target, "pattern", next); } else { setWallpaper("pattern", next); }
-    drawWallpaperChoices(box, target);
+    drawWallpaperChoices(box, target, after);
+    if (after) { after(); }
   }
   function tile(parent, cls, label, w, selected, onClick) {
     const t = document.createElement("button");
@@ -1650,33 +1758,56 @@ function drawWallpaperChoices(box, target) {
   }
   function same(kind, value) { return hasOwn && current.kind === kind && current.value === value; }
 
+  const tab = box.dataset.tab === "patterns" ? "patterns" : "colors";
+  const tabs = document.createElement("div");
+  tabs.className = "seg";
+  [["colors", "Colors"], ["patterns", "Patterns"]].forEach(function (p) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = p[1];
+    b.className = tab === p[0] ? "active" : "";
+    b.addEventListener("click", function () {
+      box.dataset.tab = p[0];
+      drawWallpaperChoices(box, target, after);
+    });
+    tabs.appendChild(b);
+  });
+  box.appendChild(tabs);
   const top = document.createElement("div");
   top.className = "wall-top";
   const reset = tile(top, "wall-big wall-default", target ? "Same as default" : "Default", { kind: "default" },
     target ? !chatWalls[target] : (current.kind === "default" && !current.pattern),
     function () {
       if (target) { setChatWallpaper(target, "default", ""); } else { setWallpaper("default", "", ""); }
-      drawWallpaperChoices(box, target);
+      drawWallpaperChoices(box, target, after);
+    if (after) { after(); }
     });
   const own = current.kind === "photo" && hasOwn ? { kind: "photo", value: current.value } : null;
   const photoTile = tile(top, "wall-big wall-photo", "My photo", own || { kind: "photo", value: "" }, !!own, function () {
     pickWallpaperPhoto(function (url) { setBase("photo", url); });
   });
   if (!own) { photoTile.classList.add("empty-photo"); }
-  box.appendChild(top);
+  const colorsPane = document.createElement("div");
+  colorsPane.className = "wall-pane" + (tab === "colors" ? "" : " hidden");
+  colorsPane.appendChild(top);
 
-  heading("Colors");
   const colors = document.createElement("div");
   colors.className = "wall-grid wall-colors";
   WALL_COLORS.forEach(function (c) {
     tile(colors, "wall-dot", "", { kind: "color", value: c }, same("color", c), function () { setBase("color", c); });
   });
-  WALL_GRADIENTS.forEach(function (g) {
+  WALL_GRADIENTS.filter(function (g) { return !g.hidden; }).forEach(function (g) {
     tile(colors, "wall-dot", "", { kind: "gradient", value: g.id }, same("gradient", g.id), function () { setBase("gradient", g.id); });
   });
-  box.appendChild(colors);
+  colorsPane.appendChild(colors);
+  box.appendChild(colorsPane);
 
-  heading("Patterns (on top of the color)");
+  const patsPane = document.createElement("div");
+  patsPane.className = "wall-pane" + (tab === "patterns" ? "" : " hidden");
+  const hint = document.createElement("div");
+  hint.className = "wall-hint";
+  hint.textContent = "Patterns sit on top of the color you picked.";
+  patsPane.appendChild(hint);
   const pats = document.createElement("div");
   pats.className = "wall-grid wall-pats";
   const none = tile(pats, "wall-pat wall-none", "None", { kind: "default" }, !current.pattern, function () { setPattern(""); });
@@ -1686,16 +1817,101 @@ function drawWallpaperChoices(box, target) {
     tile(pats, "wall-pat", pt.label, { kind: hasOwn && current.kind !== "photo" ? current.kind : "default", value: hasOwn && current.kind !== "photo" ? current.value : "", pattern: pt.id },
       current.pattern === pt.id, function () { setPattern(pt.id); });
   });
-  box.appendChild(pats);
+  patsPane.appendChild(pats);
+  box.appendChild(patsPane);
 }
 
 function drawWallpaperOptions() {
   drawWallpaperChoices(document.getElementById("wall-options"), null);
 }
 
-function drawChatWallpaperOptions(chat) {
-  drawWallpaperChoices(document.getElementById("chat-wall-options"), chat);
+// ----- chat theme: bubble colors + wallpaper + pattern of ONE chat -----
+const SENT_COLORS = ["#7a1f36", "#e11d48", "#f97316", "#f59e0b", "#16a34a", "#0d9488", "#0ea5e9", "#2563eb", "#7c3aed", "#c026d3", "#334155"];
+let themeChat = "";
+
+function paintThemePreview() {
+  const pv = document.getElementById("theme-preview");
+  paintWallpaper(pv, chatWalls[themeChat] || wallpaper);
+  styleChatElement(pv, chatStyle[themeChat]);
 }
+
+function drawThemeSwatches(box, part, colors) {
+  box.innerHTML = "";
+  const current = (chatStyle[themeChat] || {})[part] || "";
+  function swatch(cls, hex, label) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "theme-sw " + cls;
+    b.setAttribute("aria-label", label);
+    if (hex) { b.style.background = hex; }
+    if (hex && hex === current) { b.classList.add("selected"); }
+    box.appendChild(b);
+    return b;
+  }
+  const def = swatch("theme-default", "", "Theme default");
+  if (!current) { def.classList.add("selected"); }
+  def.addEventListener("click", function () { setChatStyle(themeChat, part, ""); redrawTheme(); });
+  colors.forEach(function (hex) {
+    swatch("", hex, hex).addEventListener("click", function () { setChatStyle(themeChat, part, hex); redrawTheme(); });
+  });
+  // the rainbow opens sliders (a normal color box jumps to the tapped color and cannot be dragged)
+  const custom = swatch("theme-custom", "", "Pick any color");
+  if (current && !colors.includes(current)) { custom.style.background = current; custom.classList.add("selected"); }
+  custom.addEventListener("click", function () {
+    const panel = document.getElementById("theme-custom-sent");
+    const open = panel.classList.contains("hidden");
+    panel.innerHTML = "";
+    panel.classList.toggle("hidden", !open);
+    if (!open) { return; }
+    panel.appendChild(buildColorSliders((chatStyle[themeChat] || {}).sent || "#7a1f36", function (hex) {
+      setChatStyle(themeChat, part, hex); // live, and nothing is redrawn while you slide
+      paintThemePreview();
+      box.querySelectorAll(".theme-sw.selected").forEach(function (s) { s.classList.remove("selected"); });
+      custom.style.background = hex;
+      custom.classList.add("selected");
+    }));
+  });
+}
+
+function redrawTheme() {
+  drawThemeSwatches(document.getElementById("theme-sent"), "sent", SENT_COLORS);
+  document.getElementById("theme-custom-sent").classList.add("hidden");
+  paintThemePreview();
+}
+
+function openChatTheme(chat) {
+  if (!chat) { return; }
+  themeChat = chat;
+  document.getElementById("theme-title").textContent = "Chat theme: " + displayName(chat);
+  document.getElementById("theme-custom-sent").classList.add("hidden");
+  pickThemeTab("bubbles");
+  document.getElementById("theme-preview").innerHTML =
+    '<div class="bubble received">Hey, what\'s up?</div><div class="bubble sent">All good, thanks!</div>';
+  redrawTheme();
+  drawWallpaperChoices(document.getElementById("theme-wall-options"), chat, paintThemePreview);
+  document.getElementById("theme-sheet").classList.remove("hidden");
+}
+
+function closeChatTheme() {
+  document.getElementById("theme-sheet").classList.add("hidden");
+  document.getElementById("theme-preview").innerHTML = ""; // so no sample bubbles linger in the page
+}
+
+document.getElementById("theme-close").addEventListener("click", closeChatTheme);
+document.getElementById("theme-sheet").addEventListener("click", function (event) {
+  if (event.target.id === "theme-sheet") { closeChatTheme(); }
+});
+document.getElementById("theme-reset").addEventListener("click", function () {
+  delete chatStyle[themeChat];
+  delete chatWalls[themeChat];
+  saveProfile();
+  applyWallpaper();
+  redrawTheme();
+  drawWallpaperChoices(document.getElementById("theme-wall-options"), themeChat, paintThemePreview);
+  toast("Chat theme reset");
+});
+document.getElementById("chat-theme-button").addEventListener("click", function () { openChatTheme(infoTarget); });
+document.getElementById("header-theme").addEventListener("click", function () { openChatTheme(currentContact); });
 
 // ----- messages: gestures (phone) and hover toolbar / right-click (computer) -----
 
@@ -1857,7 +2073,7 @@ function attachTouchGestures(bubble, message) {
 
 document.addEventListener("keydown", function (event) {
   if (event.key !== "Escape") { return; }
-  const order = ["ctx-menu", "image-viewer", "forward-sheet", "poll-sheet", "emoji-panel", "gif-panel", "action-sheet", "new-chat-sheet", "starred-sheet", "profile-sheet", "group-info"];
+  const order = ["ctx-menu", "image-viewer", "translate-sheet", "forward-sheet", "poll-sheet", "emoji-panel", "gif-panel", "action-sheet", "new-chat-sheet", "starred-sheet", "profile-sheet", "group-info"];
   for (let i = 0; i < order.length; i++) {
     const el = document.getElementById(order[i]);
     if (el && !el.classList.contains("hidden")) {
@@ -1972,7 +2188,7 @@ function refreshGroupDetails(name, own) {
     document.getElementById("group-desc-input").value = meta.desc || "";
   }
   const leave = document.getElementById("leave-group-button");
-  leave.textContent = "Leave group";
+  leave.querySelector("span").textContent = "Leave group";
   leave.classList.remove("armed");
 }
 
@@ -2053,10 +2269,10 @@ document.getElementById("leave-group-button").addEventListener("click", function
   if (!groupOf(key)) { return; }
   if (!btn.classList.contains("armed")) {
     btn.classList.add("armed");
-    btn.textContent = "Tap again to leave";
+    btn.querySelector("span").textContent = "Tap again to leave";
     setTimeout(function () {
       btn.classList.remove("armed");
-      btn.textContent = "Leave group";
+      btn.querySelector("span").textContent = "Leave group";
     }, 3500);
     return;
   }
@@ -2071,5 +2287,346 @@ document.getElementById("leave-group-button").addEventListener("click", function
 
 document.getElementById("mute-button").addEventListener("click", function () {
   toggleMute(infoTarget);
-  this.textContent = muted[infoTarget] ? "Unmute chat" : "Mute chat";
+  setTile("mute-button", muted[infoTarget] ? "Unmute" : "Mute", muted[infoTarget], muted[infoTarget] ? "bell" : "bell-off");
 });
+
+
+// ======================================================================
+// Hold a chat in the list: preview + quick actions (read, mute, clear, delete)
+// ======================================================================
+
+function clearChat(name, quiet) {
+  chatLogs[name] = [];
+  clearedAt[name] = Date.now();
+  unread[name] = 0;
+  delete mentioned[name];
+  chatPins[name] = null;
+  saveProfile();
+  if (name === currentContact && !chatScreen.classList.contains("hidden")) { renderMessages(); }
+  renderChatList();
+  if (!quiet) { toast("Chat cleared"); }
+}
+
+// "Delete chat" = clear it and take it off my list. It only comes back if somebody writes again.
+function deleteChat(name) {
+  clearChat(name, true);
+  hiddenChats[name] = true;
+  delete pinned[name];
+  saveProfile();
+  if (name === currentContact && !chatScreen.classList.contains("hidden")) {
+    document.getElementById("back-button").click();
+  }
+  renderChatList();
+  toast("Chat deleted");
+}
+
+let peekName = "";
+
+function peekText(m) {
+  if (m.deleted) { return "\u{1F6AB} This message was deleted"; }
+  if (m.image) { return "\u{1F4F7} Photo"; }
+  if (m.poll) { return "\u{1F4CA} " + m.poll.q; }
+  return snippetOf(m.text || "") || "…";
+}
+
+function closePeek() {
+  document.getElementById("peek-sheet").classList.add("hidden");
+}
+
+function openPeek(name) {
+  peekName = name;
+  closeMenu();
+  const isGroup = !!groupOf(name);
+  setAvatar(document.getElementById("peek-avatar"), name);
+  document.getElementById("peek-name").textContent = displayName(name);
+  const box = document.getElementById("peek-msgs");
+  box.innerHTML = "";
+  const log = (chatLogs[name] || []).filter(function (m) { return !m.system && !m.vanish; }).slice(-8);
+  if (log.length === 0) {
+    box.textContent = "No messages yet";
+    box.classList.add("empty");
+  } else {
+    box.classList.remove("empty");
+    log.forEach(function (m) {
+      const row = document.createElement("div");
+      row.className = "peek-msg " + (m.mine ? "mine" : "theirs");
+      if (isGroup && !m.mine) {
+        const who = document.createElement("b");
+        who.textContent = displayName(m.sender, name) + " ";
+        row.appendChild(who);
+      }
+      row.appendChild(document.createTextNode(peekText(m)));
+      box.appendChild(row);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+  setPeekButton("peek-read", unread[name] > 0 ? "Mark as read" : "Mark as unread", unread[name] > 0 ? "read" : "unread");
+  setPeekButton("peek-mute", muted[name] ? "Unmute" : "Mute", muted[name] ? "bell" : "bell-off");
+  setPeekButton("peek-clear", "Clear chat");
+  setPeekButton("peek-delete", "Delete chat");
+  ["peek-clear", "peek-delete"].forEach(function (id) { document.getElementById(id).classList.remove("armed"); });
+  document.getElementById("peek-sheet").classList.remove("hidden");
+}
+
+function setPeekButton(id, text, icon) {
+  const b = document.getElementById(id);
+  b.querySelector("span").textContent = text;
+  if (icon) { b.querySelector("use").setAttribute("href", "#i-" + icon); }
+}
+
+// destructive buttons need a second tap
+function confirmTap(id, askText, action) {
+  const b = document.getElementById(id);
+  b.addEventListener("click", function () {
+    if (!b.classList.contains("armed")) {
+      const original = b.querySelector("span").textContent;
+      b.classList.add("armed");
+      b.querySelector("span").textContent = askText;
+      setTimeout(function () {
+        if (b.classList.contains("armed")) {
+          b.classList.remove("armed");
+          b.querySelector("span").textContent = original;
+        }
+      }, 3500);
+      return;
+    }
+    b.classList.remove("armed");
+    closePeek();
+    action(peekName);
+  });
+}
+
+document.getElementById("peek-sheet").addEventListener("click", function (event) {
+  if (event.target.id === "peek-sheet") { closePeek(); }
+});
+document.getElementById("peek-open").addEventListener("click", function () { closePeek(); openChat(peekName); });
+document.getElementById("peek-read").addEventListener("click", function () {
+  unread[peekName] = unread[peekName] > 0 ? 0 : 1;
+  renderChatList();
+  closePeek();
+});
+document.getElementById("peek-mute").addEventListener("click", function () { toggleMute(peekName); closePeek(); });
+confirmTap("peek-clear", "Tap again to clear", function (name) { clearChat(name); });
+confirmTap("peek-delete", "Tap again to delete", function (name) { deleteChat(name); });
+
+// Phone: hold a row for about half a second (a swipe or a scroll cancels it).
+function attachRowLongPress(li, name) {
+  let timer = null, startX = 0, startY = 0, fired = false;
+  function cancel() { clearTimeout(timer); timer = null; }
+  li.addEventListener("touchstart", function (e) {
+    fired = false;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    cancel();
+    timer = setTimeout(function () {
+      fired = true;
+      if (navigator.vibrate) { try { navigator.vibrate(12); } catch (err) {} }
+      openPeek(name);
+    }, 480);
+  }, { passive: true });
+  li.addEventListener("touchmove", function (e) {
+    if (Math.abs(e.touches[0].clientX - startX) > 8 || Math.abs(e.touches[0].clientY - startY) > 8) { cancel(); }
+  }, { passive: true });
+  li.addEventListener("touchend", function (e) {
+    cancel();
+    if (fired && e.cancelable) { e.preventDefault(); } // no click after the long-press
+  });
+  li.addEventListener("touchcancel", cancel, { passive: true });
+  li.addEventListener("contextmenu", function (e) { if (fired) { e.preventDefault(); } });
+  return {
+    consumed: function () {
+      const was = fired;
+      fired = false;
+      return was;
+    },
+  };
+}
+
+
+// "@everyone" only means something inside a group.
+function isGroupChat() {
+  const c = contacts.find(function (x) { return x.name === currentContact; });
+  return !!(c && c.isGroup);
+}
+
+// does this text mention me? (my name, or @everyone in a group)
+function mentionsMe(text, key) {
+  if (text.includes("@" + myName)) { return true; }
+  const c = contacts.find(function (x) { return x.name === key; });
+  return !!(c && c.isGroup && /(^|\s)@everyone(?![\w])/.test(text));
+}
+
+// ======================================================================
+// Translate a message (free MyMemory service; needs internet)
+// ======================================================================
+const TRANSLATE_LANGS = [
+  ["en", "English"], ["ar", "Arabic"], ["fr", "French"], ["de", "German"], ["es", "Spanish"], ["it", "Italian"],
+  ["pt", "Portuguese"], ["tr", "Turkish"], ["ru", "Russian"], ["zh-CN", "Chinese"], ["ja", "Japanese"], ["ko", "Korean"],
+  ["hi", "Hindi"], ["ur", "Urdu"], ["fa", "Persian"], ["he", "Hebrew"], ["nl", "Dutch"], ["pl", "Polish"],
+  ["sv", "Swedish"], ["el", "Greek"], ["id", "Indonesian"], ["uk", "Ukrainian"],
+];
+let translateText = "";
+let translateAnswer = "";
+let translateRun = 0;
+
+function translateTarget() {
+  try { return localStorage.getItem("chat-translate-lang") || "ar"; } catch (e) { return "ar"; }
+}
+
+function runTranslate() {
+  const lang = document.getElementById("translate-lang").value;
+  try { localStorage.setItem("chat-translate-lang", lang); } catch (e) {}
+  const out = document.getElementById("translate-result");
+  const copy = document.getElementById("translate-copy");
+  copy.classList.add("hidden");
+  out.classList.remove("error");
+  out.textContent = "Translating…";
+  const mine = ++translateRun; // ignore answers that arrive after the person changed language
+  const q = translateText.slice(0, 480);
+  fetch("https://api.mymemory.translated.net/get?q=" + encodeURIComponent(q) + "&langpair=" + encodeURIComponent("Autodetect|" + lang))
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      if (mine !== translateRun) { return; }
+      const t = data && data.responseData && data.responseData.translatedText;
+      if (!t || (data.responseStatus && Number(data.responseStatus) !== 200)) {
+        out.classList.add("error");
+        out.textContent = /DISTINCT|SAME/i.test(String(t || "")) ? "It's already in that language." : "Couldn't translate that one.";
+        return;
+      }
+      const el = document.createElement("textarea"); // the service sends things like &#39;
+      el.innerHTML = t;
+      translateAnswer = el.value;
+      out.textContent = translateAnswer + (translateText.length > 480 ? " …" : "");
+      copy.classList.remove("hidden");
+    })
+    .catch(function () {
+      if (mine !== translateRun) { return; }
+      out.classList.add("error");
+      out.textContent = "Couldn't reach the translator. It needs internet.";
+    });
+}
+
+function openTranslate(message) {
+  translateText = message.text || "";
+  const sel = document.getElementById("translate-lang");
+  if (!sel.options.length) {
+    TRANSLATE_LANGS.forEach(function (p) {
+      const o = document.createElement("option");
+      o.value = p[0];
+      o.textContent = p[1];
+      sel.appendChild(o);
+    });
+    sel.addEventListener("change", runTranslate);
+  }
+  sel.value = translateTarget();
+  document.getElementById("translate-original").textContent = translateText;
+  document.getElementById("translate-sheet").classList.remove("hidden");
+  runTranslate();
+}
+
+document.getElementById("action-translate").addEventListener("click", function () {
+  const m = actionMessage;
+  closeActionSheet();
+  openTranslate(m);
+});
+document.getElementById("translate-close").addEventListener("click", function () {
+  document.getElementById("translate-sheet").classList.add("hidden");
+});
+document.getElementById("translate-sheet").addEventListener("click", function (event) {
+  if (event.target.id === "translate-sheet") { event.target.classList.add("hidden"); }
+});
+document.getElementById("translate-copy").addEventListener("click", function () {
+  copyText(translateAnswer);
+  toast("Copied");
+});
+
+
+// ----- simple tabs and folding sections (keeps the settings calm) -----
+function pickThemeTab(which) {
+  document.getElementById("theme-tab-bubbles").classList.toggle("active", which === "bubbles");
+  document.getElementById("theme-tab-wall").classList.toggle("active", which === "wall");
+  document.getElementById("theme-pane-bubbles").classList.toggle("hidden", which !== "bubbles");
+  document.getElementById("theme-pane-wall").classList.toggle("hidden", which !== "wall");
+}
+document.getElementById("theme-tab-bubbles").addEventListener("click", function () { pickThemeTab("bubbles"); });
+document.getElementById("theme-tab-wall").addEventListener("click", function () { pickThemeTab("wall"); });
+
+document.querySelectorAll(".fold-head").forEach(function (head) {
+  head.addEventListener("click", function () {
+    const body = document.getElementById(head.dataset.fold);
+    const open = body.classList.contains("hidden");
+    body.classList.toggle("hidden", !open);
+    head.classList.toggle("open", open);
+  });
+});
+
+
+// ======================================================================
+// "is typing…" dots
+// A typing signal is a tiny message whose id starts with "typ-". The server passes it on
+// (with Student 1's small change it is not even saved). It is never shown as a bubble.
+// ======================================================================
+const TYPING_ID = "typ-";
+const TYPING_EVERY = 4000;  // send at most one signal this often while I type
+const TYPING_SHOWN = 6000;  // dots disappear this long after the last signal
+let typingSentAt = 0;
+const typingNow = {}; // chat -> { name, timer }
+
+function sendTyping() {
+  if (!authToken || !currentContact || !socket || socket.readyState !== 1) { return; } // live only, never queued
+  const now = Date.now();
+  if (now - typingSentAt < TYPING_EVERY) { return; }
+  typingSentAt = now;
+  const notice = "~~typing~~";
+  sendToServer({
+    type: "msg",
+    id: TYPING_ID + myName + "-" + now.toString(36),
+    sender: myName,
+    receiver: currentContact,
+    timestamp: now,
+    body: cryptoKey ? cryptoModule.encrypt(cryptoKey, notice) : notice,
+  });
+}
+
+document.getElementById("message-input").addEventListener("input", function (event) {
+  if (event.target.value.trim() !== "") { sendTyping(); }
+});
+
+function typingKey(msg) {
+  const c = contacts.find(function (x) { return x.name === msg.receiver; });
+  return c && c.isGroup ? msg.receiver : msg.sender;
+}
+
+function showTypingFor(chat) {
+  const t = typingNow[chat];
+  const visible = !!t && chat === currentContact && !chatScreen.classList.contains("hidden");
+  setTyping(false);
+  if (!visible) { return; }
+  if (groupOf(chat)) {
+    const label = document.createElement("span");
+    label.className = "typing-name";
+    label.textContent = displayName(t.name, chat);
+    typingIndicator.insertBefore(label, typingIndicator.firstChild);
+  }
+  setTyping(true);
+}
+
+function handleTyping(msg) {
+  if (msg.sender === myName) { return; }
+  const key = typingKey(msg);
+  if (typingNow[key]) { clearTimeout(typingNow[key].timer); }
+  typingNow[key] = {
+    name: msg.sender,
+    timer: setTimeout(function () { delete typingNow[key]; showTypingFor(key); }, TYPING_SHOWN),
+  };
+  showTypingFor(key);
+}
+
+// their real message arrived: the dots go away
+function clearTypingFrom(msg) {
+  const key = typingKey(msg);
+  if (!typingNow[key]) { return; }
+  clearTimeout(typingNow[key].timer);
+  delete typingNow[key];
+  showTypingFor(key);
+}
