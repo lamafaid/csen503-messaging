@@ -202,3 +202,82 @@ Code: `server/server.js` (Express + `ws`). Run with `node server/server.js`.
 ### Known limits
 - Users, tokens, the offline queue and room membership are in memory (a server restart clears them)
 - A client that never acks would get its unacked messages again on every reconnect (our client always acks)
+
+## Client (Student 3)
+
+Code: `client/` (plain HTML, CSS and JavaScript, no framework, no build step). The server serves the page at `http://<ip>:8080`. A longer checklist is in [docs/student3-README.md](docs/student3-README.md).
+
+### Code layout
+- `client/state/state.js`: contacts, chats, outbox, token and key
+- `client/network/network.js`: WebSocket, reconnect, sending, login requests
+- `client/ui/`: everything on screen
+  - `ui.js`: login, chat list, chat, new group, rendering and buttons
+  - `extras.js`, `fun.js`, `profile.js`, `shell.js`, `emoji.js`, `polish.js`: the extra features below
+- `client/dev/mock-server.js`: small fake server used only to test the page before the real server was ready (not needed to run the project)
+
+### Task checklist
+
+**Login and connection**
+- [x] Register and log in with username + password (`POST /api/register`, `POST /api/login`)
+- [x] The token opens `ws://<host>:8080/?user=NAME&token=TOKEN&proto=json|text`; the host comes from the page address, no hardcoded IP
+- [x] A close with code 4001 (not logged in) returns the page to the login screen; code 4002 (logged in elsewhere) stops the page from reconnecting
+- [x] Connection status (Connected / Reconnecting / Offline) always visible at the top, with a short "Back online" message after a reconnect
+
+**Unique IDs, acks, reconnect**
+- [x] Every message gets a unique id and waits in an outbox until the server acks it
+- [x] The outbox is re-sent on reconnect, oldest first, after the groups are joined again
+- [x] Automatic reconnect with growing delay (1 s up to 10 s); it also reconnects at once when the network comes back, when the phone wakes up, or when a sent message is not acked within 6 s
+- [x] The client acks every message it receives and ignores an id it already shows, so nothing appears twice
+- [x] Each message shows Sending..., Delivered, Seen or Failed (with the server's reason)
+
+**Protocols and encryption**
+- [x] A switch chooses Protocol 1 (JSON) or Protocol 2 (text); the page reconnects with the new proto
+- [x] Both protocols use the shared code in `protocols/`
+- [x] Messages are encrypted in the browser (AES-256-GCM, key from a passphrase typed on each phone); the server only sees ciphertext and the key is never sent
+
+**Chats and groups**
+- [x] Start a chat by typing a username; search box and All/Direct/Groups tabs; unread badge and time per chat
+- [x] Registered users appear in the chat list automatically; online dot (`GET /api/online`)
+- [x] Create a group with a name and chosen members (`"sara,omar"` in the join body); sender name and color on group messages
+- [x] After login the page loads the history (`GET /api/history`), so a second device or a restart shows the full chat
+- [x] "Send N test messages" button: sends N messages in a burst and shows how many were acked and the average round-trip time
+
+### Extra features (client only)
+- Every extra travels as an **ordinary encrypted `msg`** (same six fields, unique id, ack, outbox), so the server and both protocols are unchanged
+- A hidden message starts with a marker (for example `~~rx~~`); the client reads the marker after decrypting and does not show it as a bubble
+- Chatting
+  - Reply with a quote, edit, delete (for me / for everyone), forward, star, copy, emoji reactions, double tap for a heart
+  - Photos, GIFs (needs internet), polls with live counts, translate a message (needs internet), `@everyone` in groups
+  - Typing dots, seen ticks, online status, disappearing messages, search inside and across chats
+  - Pin, mute, mark as read, clear and delete a chat, Do not disturb
+- Groups: group picture, name and description shared with everybody; add members; leave
+- Profile and look: shared profile picture, nicknames, dark and light mode, 25 app colors, wallpapers, bubble colors per chat, chat details page
+- Stories: text or photo stories, several at once, 24 hours; swipe up to send an emoji reaction or a reply that arrives as a normal message quoting the story
+- In the chat: draw and send a picture, games (Tic-tac-toe, Connect 4, Rock-paper-scissors, several at once), a shared whiteboard, events with Going / Maybe / Can't go, shared notes
+- Layout works on phones and laptops; drawing and story pages keep one fixed shape on every screen; animations respect "reduce motion"
+
+| Marker | Used for |
+|---|---|
+| `~~group~~`, `~~gadd~~`, `~~gleave~~`, `~~gtitle~~`, `~~gdesc~~`, `~~gpic~~` | group creation and changes |
+| `~~pfp~~` | profile picture |
+| `~~re~~`, `~~rx~~`, `~~ed~~`, `~~del~~`, `~~fw~~`, `~~pinmsg~~` | reply, reaction, edit, delete, forward, pin |
+| `~~img~~`, `~~gif~~`, `~~poll~~`, `~~pv~~` | picture, GIF, poll, vote |
+| `~~van~~`, `~~seen~~` | disappearing messages, seen |
+| `~~gm~~` | game invite and moves |
+| `~~story~~`, `~~sdel~~` | story and story delete |
+| `~~wb~~`, `~~ev~~`, `~~nt~~` | whiteboard, events, notes |
+| id starts with `typ-` | typing dots |
+
+### Testing
+- [x] Login, wrong password, acks, errors, protocol switch and groups checked with two browser tabs
+- [x] Offline outbox checked by turning the connection off, sending, and reconnecting
+- [x] Extra features checked with scripted browser tests at phone and laptop size, in light and dark mode
+- [ ] Final check with the real server and phones together over Wi-Fi
+
+### Known limits
+- A page refresh returns to the login screen (the session is kept only in memory)
+- Group names cannot contain `|`, because it is the field separator of Protocol 2
+- Hidden messages (typing, game moves, story and whiteboard updates) are stored in the database and counted by `/stats` like normal messages
+- Photos, drawings, stories and profile pictures are long messages, so the server log prints very long lines for them
+- GIF search and translation need internet access; everything else works on the local Wi-Fi alone
+- Voice and video calls are not included: browsers only allow the microphone and camera on HTTPS
