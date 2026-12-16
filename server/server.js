@@ -200,6 +200,18 @@ function handleMessage(username, proto, raw) {
     return;
   }
 
+    // Typing signal (id starts with "typ-"): live only. It is not saved, not queued for
+  // offline users and not counted. We still ack it so the client does not re-send it.
+  if (message.id.startsWith('typ-')) {
+    sendRaw(username, makeMessage('ack', username, '', message.id));
+    if (room) {
+      for (const member of room) if (member !== username) sendRaw(member, message);
+    } else {
+      sendRaw(message.receiver, message);
+    }
+    return;
+  }
+
   // Accepted: remember the id, confirm receipt to the sender, tell Student 4, then route.
   seenIds.add(message.id);
   stats.messages++;
@@ -253,6 +265,15 @@ app.get('/api/users', (req, res) => {
     return res.status(401).json({ error: 'not logged in' });
   }
   res.json({ users: listUsers() });
+});
+
+// GET /api/online?token=TOKEN -> { online: ["farah", "sara"] }  (who is connected right now)
+// The client uses it for the green "online" dot.
+app.get('/api/online', (req, res) => {
+  if (!tokens.has(String(req.query.token || ''))) {
+    return res.status(401).json({ error: 'not logged in' });
+  }
+  res.json({ online: [...clients.keys()] });
 });
 
 // ---------------------------------------------------------------------

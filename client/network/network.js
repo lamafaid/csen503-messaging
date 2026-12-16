@@ -1,5 +1,8 @@
 let socket = null;
 let retryDelay = 1000;
+let reconnectTimer = null;
+let blocked = false;      // true after "logged in on another device": do not fight the newer session
+let lastForced = 0;       // when the watchdog last forced a reconnect
 
 function setStatus(online, text) {
   const el = document.getElementById("connection-status");
@@ -18,6 +21,8 @@ function flushOutbox() {
 }
 
 function connect() {
+  blocked = false;
+  clearTimeout(reconnectTimer);
   const host = location.hostname || "localhost";
   const proto = currentProtocol === 2 ? "text" : "json";
   const url =
@@ -35,14 +40,18 @@ function connect() {
   socket.addEventListener("open", function () {
     retryDelay = 1000;
     setStatus(true, "Connected");
-    flushOutbox();
-    loadUsers();
-    loadHistory();
-        contacts.forEach(function (c) {
+    // Re-join the groups first, then re-send what was never acked (oldest first).
+    const unacked = outbox.slice();
+    contacts.forEach(function (c) {
       if (c.isGroup) {
         joinGroup(c.name);
       }
     });
+    unacked.forEach(function (msg) {
+      socket.send(wire(msg));
+    });
+    loadUsers();
+    loadHistory();
   });
 
   socket.addEventListener("close", function (event) {
@@ -51,7 +60,8 @@ function connect() {
     }
     if (event.code === 4002) {
       setStatus(false, "Logged in on another device");
-      socket = null; // so the "online" event does not reconnect either
+      blocked = true; // so "online", wake-up and the watchdog do not reconnect either
+      socket = null;
       return; // the same user opened a newer session; reconnecting would kick it out
     }
     if (event.code === 4001) {
@@ -60,7 +70,7 @@ function connect() {
       return;
     }
     setStatus(false, "Reconnecting...");
-    setTimeout(connect, retryDelay);
+    reconnectTimer = setTimeout(connect, retryDelay);
     retryDelay = Math.min(retryDelay * 2, 10000);
   });
 
@@ -81,12 +91,50 @@ function sendToServer(msg) {
   }
 }
 
-window.addEventListener("online", function () {
-  if (socket && socket.readyState !== WebSocket.OPEN && socket.readyState !== WebSocket.CONNECTING) {
-    retryDelay = 1000;
-    connect();
+// Start a brand-new connection right now (used when the network comes back, when the
+// phone wakes up, and when sent messages are not being acked). A phone that went into
+// airplane mode often still thinks its old socket is open, so we do not trust it.
+function reconnectNow() {
+  if (!authToken || blocked) {
+    return;
+  }
+  retryDelay = 1000;
+  setStatus(false, "Reconnecting...");
+  connect();
+}
+
+window.addEventListener("online", reconnectNow);
+
+window.addEventListener("offline", function () {
+  setStatus(false, "Offline");
+});
+
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden) {
+    reconnectNow(); // screen unlocked or tab opened again
   }
 });
+
+window.addEventListener("pageshow", function (event) {
+  if (event.persisted) {
+    reconnectNow();
+  }
+});
+
+// If a message is still not acked after 6 s the connection is probably dead: reconnect.
+function checkOutboxAge() {
+  if (!authToken || blocked || !socket || socket.readyState !== WebSocket.OPEN) {
+    return;
+  }
+  const stuck = outbox.some(function (m) {
+    return Date.now() - m.timestamp > 6000;
+  });
+  if (stuck && Date.now() - lastForced > 15000) {
+    lastForced = Date.now();
+    reconnectNow();
+  }
+}
+setInterval(checkOutboxAge, 3000);
 
 function apiBase() {
   if (location.port === "8080") {
