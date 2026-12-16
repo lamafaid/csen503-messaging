@@ -237,6 +237,7 @@ let latencies = [];
 
 function renderChatList() {
   chatList.innerHTML = "";
+  if (typeof renderStoryBar === "function") { renderStoryBar(); }
 
   const visible = contacts.filter(function (contact) {
     if (leftGroups[contact.name]) {
@@ -371,6 +372,13 @@ function renderChatList() {
       avatar.classList.add("active-dot"); // online now
     }
     li.prepend(avatar);
+    if (!contact.isGroup && storyState(contactName)) {
+      avatar.classList.add("has-story", storyState(contactName)); // a ring: "new" or "seen"
+      avatar.addEventListener("click", function (event) {
+        event.stopPropagation(); // tapping a ringed avatar opens the story, not the chat
+        openStories(contactName);
+      });
+    }
 
     const swipe = makeSwipeable(li, contactName);
     if (contactName === currentContact && !chatScreen.classList.contains("hidden")) {
@@ -490,7 +498,16 @@ function renderMessages() {
       const note = document.createElement("div");
       note.className = "system-line";
       note.textContent = message.text;
+      if (message.onTap) {
+        note.classList.add("tappable");
+        note.addEventListener("click", message.onTap);
+      }
       messages.appendChild(note);
+      return;
+    }
+
+    if (message.gameId || message.cardKind) {
+      messages.appendChild(buildCard(message)); // a card in the chat: game, whiteboard or event (fun.js)
       return;
     }
 
@@ -1427,6 +1444,7 @@ document.getElementById("info-photo-remove").addEventListener("click", function 
 // ---------- my profile: picture and color theme ----------
 
 function drawProfileSheet() {
+  syncDnd();
   drawWallpaperOptions();
   setAvatar(document.getElementById("profile-avatar"), myName);
   document.getElementById("profile-name").textContent = myName;

@@ -25,6 +25,8 @@ let chatWalls = {};  // chat name -> its own wallpaper (overrides the default on
 let wallpaper = { kind: "default", value: "" }; // chat background: default | color | pattern | photo
 let starred = {};   // message id -> {chat, text, sender, time} (messages I starred)
 let pinned = {};    // chat name -> true (chats I pinned to the top)
+let dnd = false;      // "do not disturb": no pop-up banners
+let storySeen = {};   // story id -> true once I watched it
 let picAt = {};       // name -> time of the newest picture change I know about (newest always wins)
 let sharedPhotos = {}; // username -> picture that person shared with me
 
@@ -208,6 +210,8 @@ function loadProfile(user) {
   photos = saved.photos || {};
   sharedPhotos = saved.shared || {};
   picAt = saved.picAt || {};
+  storySeen = saved.storySeen || {};
+  dnd = !!saved.dnd;
   pinned = saved.pinned || {};
   starred = saved.starred || {};
   deletedIds = saved.deleted || {};
@@ -225,7 +229,7 @@ function loadProfile(user) {
 }
 
 function saveProfile() {
-  writeStore("chat-profile:" + myName, { nicknames: nicknames, photos: photos, shared: sharedPhotos, picAt: picAt, pinned: pinned, starred: starred, deleted: deletedIds, wallpaper: wallpaper, chatWalls: chatWalls, fresh: fresh, known: knownUsers, groupMeta: groupMeta, muted: muted, left: leftGroups, chatStyle: chatStyle, cleared: clearedAt, hidden: hiddenChats });
+  writeStore("chat-profile:" + myName, { nicknames: nicknames, photos: photos, shared: sharedPhotos, picAt: picAt, storySeen: storySeen, dnd: dnd, pinned: pinned, starred: starred, deleted: deletedIds, wallpaper: wallpaper, chatWalls: chatWalls, fresh: fresh, known: knownUsers, groupMeta: groupMeta, muted: muted, left: leftGroups, chatStyle: chatStyle, cleared: clearedAt, hidden: hiddenChats });
 }
 
 function clearProfile() {
@@ -233,6 +237,8 @@ function clearProfile() {
   photos = {};
   sharedPhotos = {};
   picAt = {};
+  storySeen = {};
+  dnd = false;
   pinned = {};
   starred = {};
   deletedIds = {};

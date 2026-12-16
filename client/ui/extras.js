@@ -38,11 +38,11 @@ function lastReal(log) {
 }
 
 // A centered line inside the chat ("You turned on vanish mode").
-function addSystemLine(key, text) {
+function addSystemLine(key, text, onTap) {
   if (!chatLogs[key]) {
     chatLogs[key] = [];
   }
-  chatLogs[key].push({ id: "sys-" + Date.now() + "-" + Math.floor(Math.random() * 1000), system: true, vanish: true, text: text, mine: false, time: Date.now() });
+  chatLogs[key].push({ id: "sys-" + Date.now() + "-" + Math.floor(Math.random() * 1000), system: true, vanish: true, text: text, onTap: onTap || null, mine: false, time: Date.now() });
   if (key === currentContact && !chatScreen.classList.contains("hidden")) {
     pinBottom();
     renderMessages();
@@ -164,6 +164,15 @@ const chatPins = {};     // chat -> { id, by }: the pinned message
 const seenSent = {};     // chat -> id of the last message I told them I had read
 
 function applyHidden(key, sender, text, fromHistory, ts) {
+  if (handleFunMessage(key, sender, text, fromHistory, ts)) { return true; } // whiteboard, events, notes (fun.js)
+  if (text.startsWith(STORY_PREFIX) || text.startsWith(STORY_DEL)) {
+    handleStoryMessage(key, sender, text, fromHistory, ts); // stories (fun.js)
+    return true;
+  }
+  if (text.startsWith(GAME_PREFIX)) {
+    handleGameMessage(key, sender, text, fromHistory, ts); // games (fun.js)
+    return true;
+  }
   let m = GADD_RE.exec(text);
   if (m) {
     const names = m[1].split(",").filter(Boolean);
@@ -587,6 +596,7 @@ document.getElementById("action-info-button").addEventListener("click", function
 let bannerTimer = null;
 
 function showBanner(chatKey, sender, text) {
+  if (dnd) { return; } // do not disturb: no pop-ups
   const banner = document.getElementById("banner");
   const isGroup = contacts.some(function (c) { return c.isGroup && c.name === chatKey; });
   document.getElementById("banner-title").textContent = displayName(chatKey);
@@ -2630,3 +2640,17 @@ function clearTypingFrom(msg) {
   delete typingNow[key];
   showTypingFor(key);
 }
+
+
+// ----- Do not disturb: one switch in Profile that silences the pop-up banners -----
+function syncDnd() {
+  document.getElementById("dnd-button").classList.toggle("on", dnd);
+  document.getElementById("dnd-button").querySelector("span").textContent = dnd ? "Do not disturb is on" : "Do not disturb";
+}
+document.getElementById("dnd-button").addEventListener("click", function () {
+  dnd = !dnd;
+  if (dnd) { document.getElementById("banner").classList.add("hidden"); }
+  saveProfile();
+  syncDnd();
+  toast(dnd ? "Banners are off" : "Banners are back on");
+});

@@ -104,11 +104,12 @@ function hideSkeleton(force) {
 // ----- sheets -----
 
 const ALL_SHEETS = ["profile-sheet", "starred-sheet", "new-chat-sheet", "group-info", "action-sheet",
-  "forward-sheet", "theme-sheet", "peek-sheet", "translate-sheet", "poll-sheet", "emoji-panel", "gif-panel", "ctx-menu", "image-viewer"];
+  "forward-sheet", "theme-sheet", "peek-sheet", "translate-sheet", "poll-sheet", "draw-sheet", "game-sheet", "event-new", "notes-sheet", "wb-sheet", "story-viewer", "story-new", "emoji-panel", "gif-panel", "ctx-menu", "image-viewer"];
 
 function closeAllSheets() {
   ALL_SHEETS.forEach(function (id) {
-    document.getElementById(id).classList.add("hidden");
+    const el = document.getElementById(id);
+    if (el) { el.classList.add("hidden"); }
   });
   closeChatTheme();
   closeChatTools();
