@@ -24,7 +24,7 @@ A real-time client-server messaging system. One laptop runs the server, and each
 - Client: plain HTML, CSS and JavaScript (mobile browser, nothing to install)
 - Protocol 1: WebSocket + JSON
 - Protocol 2: WebSocket + custom text format
-- Database: SQLite (`better-sqlite3`)
+- Database: SQLite (`node:sqlite`, built into Node 22+)
 - Passwords: `bcryptjs`
 - Encryption: AES-GCM via `@noble/ciphers`
 - Transport: TCP (via WebSocket) on the local Wi-Fi
