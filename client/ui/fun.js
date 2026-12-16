@@ -36,12 +36,15 @@ function drawRedraw() {
 }
 
 function drawFitCanvas() {
+  // one fixed shape (3 wide : 4 tall) on every device, so a drawing looks the same everywhere
   const canvas = document.getElementById("draw-canvas");
   const area = document.getElementById("draw-area");
-  canvas.style.width = area.clientWidth + "px";
-  canvas.style.height = area.clientHeight + "px";
-  canvas.width = Math.min(1000, area.clientWidth * (window.devicePixelRatio || 1));
-  canvas.height = Math.round(canvas.width * area.clientHeight / Math.max(1, area.clientWidth));
+  const scale = Math.min(area.clientWidth / 300, area.clientHeight / 400);
+  const cssW = Math.max(60, Math.floor(300 * scale)), cssH = Math.max(80, Math.floor(400 * scale));
+  canvas.style.width = cssW + "px";
+  canvas.style.height = cssH + "px";
+  canvas.width = Math.min(900, Math.round(cssW * (window.devicePixelRatio || 1)));
+  canvas.height = Math.round(canvas.width * 4 / 3);
   drawRedraw();
 }
 
@@ -131,6 +134,12 @@ document.getElementById("draw-send").addEventListener("click", function () {
 // ======================================================================
 const GAME_PREFIX = "~~gm~~";
 const GAME_NAMES = { ttt: "Tic-tac-toe", c4: "Connect 4", rps: "Rock-paper-scissors" };
+// small picture for each game: drawn icons (X and O, two discs); the hands of rock-paper-scissors stay as emoji
+function gameIconHtml(t) {
+  if (t === "ttt") { return '<span class="gi"><svg class="i"><use href="#i-close"/></svg><svg class="i"><use href="#i-o"/></svg></span>'; }
+  if (t === "c4") { return '<span class="gi"><i class="disc red"></i><i class="disc yellow"></i></span>'; }
+  return '<span class="gi">\u270A\u270B\u270C\uFE0F</span>';
+}
 const GAME_ICONS = { ttt: "❌⭕", c4: "🔴🟡", rps: "✊✋✌️" };
 const RPS_ICON = { r: "✊", p: "✋", s: "✌️" };
 const RPS_WORD = { r: "Rock", p: "Paper", s: "Scissors" };
@@ -301,7 +310,8 @@ function buildGameCard(message) {
   if (!g) { card.textContent = message.text; return card; }
   const head = document.createElement("div");
   head.className = "game-card-head";
-  head.textContent = GAME_ICONS[g.g].slice(0, 2) + " " + GAME_NAMES[g.g];
+  head.innerHTML = gameIconHtml(g.g) + "<span></span>";
+  head.lastChild.textContent = GAME_NAMES[g.g];
   card.appendChild(head);
   const prev = document.createElement("div");
   prev.className = "game-card-preview " + g.g;
@@ -370,6 +380,7 @@ function startGame(type, chat) {
 }
 
 function confetti(box) {
+  if (reducedMotion()) { return; }
   const colors = ["#f43f5e", "#f59e0b", "#22c55e", "#0ea5e9", "#a855f7", "#facc15"];
   for (let i = 0; i < 36; i++) {
     const p = document.createElement("i");
@@ -400,7 +411,7 @@ function renderGame() {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "game-pick";
-      b.innerHTML = '<span class="game-emoji">' + GAME_ICONS[t] + "</span><b></b>";
+      b.innerHTML = '<span class="game-emoji">' + gameIconHtml(t) + "</span><b></b>";
       b.querySelector("b").textContent = GAME_NAMES[t];
       b.addEventListener("click", function () { startGame(t, pickerChat); });
       body.appendChild(b);
@@ -419,7 +430,7 @@ function renderGame() {
 
   if (game.status === "waiting" && !ended) {
     body.className = "game-wait";
-    body.textContent = GAME_ICONS[game.g];
+    body.innerHTML = gameIconHtml(game.g);
     if (game.host === myName) {
       gameButton("Cancel game", "ghost", function () { sendGame(chat, { a: "decline", gid: game.gid }); game.status = "declined"; game.declinedBy = myName; refreshGame(game); closeGameSheet(); });
     } else {
@@ -599,7 +610,7 @@ function renderStoryBar() {
     if (plus) {
       const p = document.createElement("span");
       p.className = "story-plus";
-      p.textContent = "+";
+      p.innerHTML = iconSvg("plus");
       p.addEventListener("click", function (event) { event.stopPropagation(); openNewStory(); }); // the + always adds another story
       av.appendChild(p);
     }
@@ -633,6 +644,7 @@ function openStories(who) {
   document.getElementById("story-name").textContent = who === myName ? "Your story" : displayName(who, who);
   document.getElementById("story-delete").classList.toggle("hidden", who !== myName);
   document.getElementById("story-add").classList.toggle("hidden", who !== myName);
+  document.getElementById("story-reply").classList.toggle("hidden", who === myName); // you cannot reply to yourself
   showStory();
 }
 
@@ -667,7 +679,10 @@ function showStory() {
     t.textContent = s.text;
     stage.appendChild(t);
   }
-  storyTimer = setTimeout(nextStory, STORY_SECONDS * 1000);
+  view.startedAt = Date.now();
+  view.remain = STORY_SECONDS * 1000;
+  storyTimer = setTimeout(nextStory, view.remain);
+  closeStoryReply(true); // a new story starts with the reply box closed
 }
 
 function nextStory() {
@@ -678,6 +693,7 @@ function nextStory() {
 
 function closeStories() {
   clearTimeout(storyTimer);
+  closeStoryReply(true);
   document.getElementById("story-viewer").classList.add("hidden");
   renderChatList();
 }
@@ -793,7 +809,7 @@ document.getElementById("story-post").addEventListener("click", function () {
     d = { t: "photo", img: storyPhoto, text: document.getElementById("story-caption").value.trim() };
   } else {
     const text = document.getElementById("story-text").value.trim();
-    if (!text) { toast("Write something first"); return; }
+    if (!text) { shakeField(document.getElementById("story-text")); toast("Write something first", "warn"); return; }
     d = { t: "text", text: text, bg: storyBg };
   }
   d.sid = myName + "-" + Date.now().toString(36);
@@ -938,7 +954,7 @@ function buildBoardCard(message) {
   card.className = "game-card board-card " + (message.mine ? "sent" : "received");
   const head = document.createElement("div");
   head.className = "game-card-head";
-  head.textContent = "🎨 Whiteboard";
+  head.innerHTML = iconSvg("palette") + "<span>Whiteboard</span>";
   card.appendChild(head);
   const thumb = document.createElement("canvas");
   thumb.className = "board-thumb";
@@ -1118,16 +1134,20 @@ function buildEventCard(message) {
   if (!ev) { card.textContent = message.text; return card; }
   const head = document.createElement("div");
   head.className = "game-card-head";
-  head.textContent = "📅 " + ev.title;
+  head.innerHTML = iconSvg("calendar") + "<span></span>";
+  head.lastChild.textContent = ev.title;
   card.appendChild(head);
   const when = prettyWhen(ev);
-  if (when) { const w = document.createElement("div"); w.className = "event-line"; w.textContent = "🕒 " + when; card.appendChild(w); }
-  if (ev.place) { const p = document.createElement("div"); p.className = "event-line"; p.textContent = "📍 " + ev.place; card.appendChild(p); }
+  if (when) { const w = document.createElement("div"); w.className = "event-line"; w.innerHTML = iconSvg("clock") + "<span></span>"; w.lastChild.textContent = when; card.appendChild(w); }
+  if (ev.place) { const p = document.createElement("div"); p.className = "event-line"; p.innerHTML = iconSvg("map-pin") + "<span></span>"; p.lastChild.textContent = ev.place; card.appendChild(p); }
   const names = { y: [], m: [], n: [] };
   Object.keys(ev.rsvp).forEach(function (n) { names[ev.rsvp[n]].push(n === myName ? "You" : displayName(n, ev.chat)); });
   const count = document.createElement("div");
   count.className = "event-count";
   count.textContent = names.y.length + " going" + (names.m.length ? " · " + names.m.length + " maybe" : "") + (names.n.length ? " · " + names.n.length + " can't" : "");
+  const shown = count.textContent;
+  if (ev.shown !== undefined && ev.shown !== shown && !reducedMotion()) { count.classList.add("bump"); } // the numbers changed
+  ev.shown = shown;
   card.appendChild(count);
   if (names.y.length) { const who = document.createElement("div"); who.className = "event-who"; who.textContent = names.y.slice(0, 4).join(", ") + (names.y.length > 4 ? " +" + (names.y.length - 4) : ""); card.appendChild(who); }
   const row = document.createElement("div");
@@ -1160,7 +1180,7 @@ document.getElementById("event-button").addEventListener("click", function () {
 document.getElementById("event-close").addEventListener("click", function () { document.getElementById("event-new").classList.add("hidden"); });
 document.getElementById("event-post").addEventListener("click", function () {
   const title = document.getElementById("event-title").value.trim();
-  if (!title) { toast("Give the event a name"); return; }
+  if (!title) { fieldError(document.getElementById("event-title"), "Give the event a name"); return; }
   const chat = currentContact;
   if (!chat) { return; }
   const msg = { a: "new", eid: myName + "-" + Date.now().toString(36), t: title, d: document.getElementById("event-date").value, tm: document.getElementById("event-time").value, pl: document.getElementById("event-place").value.trim() };
@@ -1186,6 +1206,8 @@ function handleNoteMessage(key, sender, d) {
 }
 
 let notesChat = "";
+const notesShown = {};   // ids already on screen, so only NEW notes slide in
+let notesToggled = "";   // the note that was just ticked
 function renderNotes() {
   const list = notes[notesChat] || [];
   const ul = document.getElementById("notes-list");
@@ -1198,12 +1220,13 @@ function renderNotes() {
   }
   list.forEach(function (n) {
     const li = document.createElement("li");
-    li.className = n.done ? "done" : "";
+    li.className = (n.done ? "done" : "") + (notesShown[n.id] ? "" : " fresh");
+    notesShown[n.id] = true;
     const box = document.createElement("button");
     box.type = "button";
-    box.className = "note-check" + (n.done ? " on" : "");
+    box.className = "note-check" + (n.done ? " on" : "") + (n.id === notesToggled ? " just" : "");
     box.setAttribute("aria-label", "Tick");
-    box.addEventListener("click", function () { sendNote({ a: "tog", id: n.id, v: !n.done }); });
+    box.addEventListener("click", function () { notesToggled = n.id; sendNote({ a: "tog", id: n.id, v: !n.done }); notesToggled = ""; });
     const text = document.createElement("span");
     text.textContent = n.t;
     const by = document.createElement("small");
@@ -1211,9 +1234,12 @@ function renderNotes() {
     const del = document.createElement("button");
     del.type = "button";
     del.className = "note-del";
-    del.innerHTML = "&times;";
+    del.innerHTML = iconSvg("close");
     del.setAttribute("aria-label", "Remove");
-    del.addEventListener("click", function () { sendNote({ a: "del", id: n.id }); });
+    del.addEventListener("click", function () {
+      li.classList.add("leaving"); // slides away, then the note is removed
+      setTimeout(function () { sendNote({ a: "del", id: n.id }); }, 240);
+    });
     li.appendChild(box);
     li.appendChild(text);
     li.appendChild(by);
@@ -1227,7 +1253,6 @@ function renderNotes() {
 function sendNote(d) {
   handleNoteMessage(notesChat, myName, d);
   sendFun(notesChat, NT_PREFIX, d);
-  renderNotes();
 }
 
 document.getElementById("notes-button").addEventListener("click", function () {
@@ -1243,9 +1268,133 @@ document.getElementById("notes-sheet").addEventListener("click", function (event
 function addNoteFromInput() {
   const input = document.getElementById("notes-input");
   const t = input.value.trim();
-  if (!t) { return; }
+  if (!t) { shakeField(input); return; }
   input.value = "";
   sendNote({ a: "add", id: myName + "-" + Date.now().toString(36), t: t });
 }
 document.getElementById("notes-add-button").addEventListener("click", addNoteFromInput);
 document.getElementById("notes-input").addEventListener("keydown", function (e) { if (e.key === "Enter") { addNoteFromInput(); } });
+
+
+// ---------------------------------------------------------------- STORY REPLIES AND REACTIONS
+// Swipe up on a story (or tap the box) to react with an emoji or write a reply. It is sent to the
+// person as a normal chat message that quotes the story, so it works with the server as it is.
+function pauseStory() {
+  if (view.paused) { return; }
+  view.paused = true;
+  clearTimeout(storyTimer);
+  view.remain = Math.max(300, view.remain - (Date.now() - view.startedAt));
+  document.querySelectorAll("#story-bars .story-bar-seg i").forEach(function (i) { i.style.animationPlayState = "paused"; });
+}
+
+function resumeStory() {
+  if (!view.paused) { return; }
+  view.paused = false;
+  view.startedAt = Date.now();
+  storyTimer = setTimeout(nextStory, view.remain);
+  document.querySelectorAll("#story-bars .story-bar-seg i").forEach(function (i) { i.style.animationPlayState = "running"; });
+}
+
+function openStoryReply() {
+  const box = document.getElementById("story-reply");
+  if (box.classList.contains("hidden") || box.classList.contains("open")) { return; }
+  box.classList.add("open");
+  pauseStory();
+  setTimeout(function () { document.getElementById("story-reply-input").focus(); }, 120);
+}
+
+function closeStoryReply(quiet) {
+  const box = document.getElementById("story-reply");
+  if (!box) { return; }
+  const wasOpen = box.classList.contains("open");
+  box.classList.remove("open");
+  document.getElementById("story-reply-input").blur();
+  document.getElementById("story-reply-input").value = "";
+  if (wasOpen && !quiet) { resumeStory(); }
+  if (quiet) { view.paused = false; }
+}
+
+function floatEmoji(emoji) {
+  if (reducedMotion()) { return; }
+  const viewer = document.getElementById("story-viewer");
+  for (let i = 0; i < 9; i++) {
+    const e = document.createElement("span");
+    e.className = "story-float";
+    e.textContent = emoji;
+    e.style.left = 30 + Math.random() * 40 + "%";
+    e.style.setProperty("--dx", Math.round(Math.random() * 120 - 60) + "px");
+    e.style.fontSize = 26 + Math.round(Math.random() * 18) + "px";
+    e.style.animationDelay = i * 70 + "ms";
+    viewer.appendChild(e);
+    setTimeout(function () { e.remove(); }, 2000);
+  }
+}
+
+function sendStoryReply(text, isReaction) {
+  const s = view.list[view.index];
+  const to = view.who;
+  text = String(text || "").trim();
+  if (!s || !to || to === myName || !text) { return false; }
+  const snippet = s.t === "photo" ? "Photo" : (String(s.text || "").replace(/~/g, "").slice(0, 40) || "Story");
+  const replyId = "story:" + s.sid;
+  if (!chatLogs[to]) { chatLogs[to] = []; }
+  const id = myName + "-" + Date.now() + "-sr" + (++funCounter);
+  const plain = wrapOut("~~re~~" + replyId + "~~" + snippet + "~~" + text, to);
+  chatLogs[to].push({ id: id, text: text, reply: { id: replyId, snippet: snippet }, vanish: !!vanishOn[to], status: "sending", mine: true, sender: myName, time: Date.now() });
+  sendToServer({
+    type: "msg",
+    id: id,
+    sender: myName,
+    receiver: to,
+    timestamp: Date.now(),
+    body: cryptoKey ? cryptoModule.encrypt(cryptoKey, plain) : plain,
+  });
+  if (to === currentContact && !chatScreen.classList.contains("hidden")) { renderMessages(); }
+  renderChatList();
+  if (isReaction) { floatEmoji(text); toast("Reaction sent"); } else { toast("Reply sent to " + displayName(to, to)); }
+  return true;
+}
+
+(function () {
+  const viewer = document.getElementById("story-viewer");
+  const input = document.getElementById("story-reply-input");
+  let startX = 0, startY = 0, swiped = false;
+  viewer.addEventListener("pointerdown", function (e) {
+    startX = e.clientX; startY = e.clientY; swiped = false;
+  });
+  viewer.addEventListener("pointerup", function (e) {
+    const dy = e.clientY - startY, dx = e.clientX - startX;
+    if (e.target.closest("#story-reply-panel")) { return; }
+    if (dy < -60 && Math.abs(dx) < 70) { swiped = true; openStoryReply(); }              // swipe up: reply
+    else if (dy > 70 && Math.abs(dx) < 70) {
+      if (document.getElementById("story-reply").classList.contains("open")) { swiped = true; closeStoryReply(); } // swipe down: close it
+    }
+  });
+  // a swipe must not also count as a tap on the left or right side of the story
+  viewer.addEventListener("click", function (e) { if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; } }, true);
+
+  document.getElementById("story-dim").addEventListener("click", function () { closeStoryReply(); });
+  input.addEventListener("focus", function () { openStoryReply(); });
+  document.getElementById("story-reply-panel").addEventListener("click", function (e) {
+    if (e.target === input) { openStoryReply(); }
+  });
+  document.querySelectorAll("#story-react-row button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (sendStoryReply(b.dataset.emoji, true)) { closeStoryReply(); }
+    });
+  });
+  document.getElementById("story-like").addEventListener("click", function () {
+    if (!sendStoryReply("\u2764\uFE0F", true)) { return; }
+    const like = document.getElementById("story-like"); // the heart fills red for a moment
+    like.classList.add("liked");
+    setTimeout(function () { like.classList.remove("liked"); }, 900);
+  });
+  function sendTyped() {
+    if (sendStoryReply(input.value, false)) { closeStoryReply(); }
+  }
+  document.getElementById("story-reply-send").addEventListener("click", sendTyped);
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); sendTyped(); }
+    if (e.key === "Escape") { e.stopPropagation(); closeStoryReply(); }
+  });
+})();

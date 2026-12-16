@@ -397,7 +397,7 @@ function buildQuote(message) {
   quote.className = "quote";
   const who = document.createElement("div");
   who.className = "quote-name";
-  who.textContent = original ? (original.mine ? "You" : displayName(original.sender, currentContact)) : "Message";
+  who.textContent = original ? (original.mine ? "You" : displayName(original.sender, currentContact)) : (message.reply.id.indexOf("story:") === 0 ? "Story" : "Message");
   const text = document.createElement("div");
   text.className = "quote-text";
   text.textContent = original ? snippetOf(original.text) : message.reply.snippet;
@@ -1455,12 +1455,28 @@ function fillMedia(chat) {
 // ----- small pop-up message -----
 
 let toastTimer = null;
-function toast(text) {
+// kind is "ok" (green tick) or "warn" (amber !). If it is not given, it is guessed from the words.
+function toast(text, kind) {
   const t = document.getElementById("toast");
-  t.textContent = text;
-  t.classList.remove("hidden");
+  kind = kind || (/can't|cannot|couldn't|failed|error|please|write |give |choose |pick |draw something|nothing|already|at least/i.test(text) ? "warn" : "ok");
+  t.className = kind;
+  t.innerHTML = "";
+  const icon = document.createElement("span");
+  icon.className = "toast-icon";
+  icon.textContent = kind === "warn" ? "!" : "\u2713";
+  const words = document.createElement("span");
+  words.textContent = text;
+  const bar = document.createElement("i");
+  bar.className = "toast-bar";
+  const life = kind === "warn" ? 3800 : 2400;
+  bar.style.setProperty("--life", life + "ms");
+  t.appendChild(icon);
+  t.appendChild(words);
+  t.appendChild(bar);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(function () { t.classList.add("hidden"); }, 2200);
+  toastTimer = setTimeout(function () { t.classList.add("hidden"); }, life);
+  t.onmouseenter = function () { clearTimeout(toastTimer); };   // hovering keeps it
+  t.onmouseleave = function () { toastTimer = setTimeout(function () { t.classList.add("hidden"); }, 1500); };
 }
 
 // ----- delete for me -----
@@ -1669,7 +1685,7 @@ function buildPoll(message) {
     bar.style.width = (total ? Math.round(counts[i] * 100 / total) : 0) + "%";
     const txt = document.createElement("span");
     txt.className = "poll-label";
-    txt.textContent = (votes[myName] === i ? "✓ " : "") + label;
+    if (votes[myName] === i) { txt.innerHTML = iconSvg("check") + "<span></span>"; txt.lastChild.textContent = label; } else { txt.textContent = label; }
     const num = document.createElement("span");
     num.className = "poll-count";
     num.textContent = counts[i];
@@ -1705,7 +1721,7 @@ document.getElementById("poll-create").addEventListener("click", function () {
   const q = document.getElementById("poll-q").value.replace(/\|/g, "/").trim();
   const options = Array.from(document.querySelectorAll(".poll-opt")).map(function (i) { return i.value.replace(/\|/g, "/").trim(); }).filter(Boolean);
   if (q === "" || options.length < 2) {
-    toast("Write a question and at least 2 options");
+    if (q === "") { fieldError(document.getElementById("poll-q"), "Write your question first"); } else { toast("Add at least 2 options", "warn"); }
     return;
   }
   document.getElementById("poll-sheet").classList.add("hidden");

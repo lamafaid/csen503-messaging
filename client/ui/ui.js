@@ -434,6 +434,7 @@ function renderChatList() {
   const empty = document.getElementById("empty-state");
   if (visible.length === 0 && hits.length === 0) {
     if (searchText !== "") {
+      empty.dataset.kind = "search";
       empty.textContent = "No chats match your search";
     } else if (currentTab === "Groups") {
       empty.textContent = "No groups yet. Tap the pencil button, then New group.";
@@ -507,7 +508,10 @@ function renderMessages() {
     }
 
     if (message.gameId || message.cardKind) {
-      messages.appendChild(buildCard(message)); // a card in the chat: game, whiteboard or event (fun.js)
+      const card = buildCard(message); // a card in the chat: game, whiteboard or event (fun.js)
+      if (animateNew && !seenIds[message.id]) { card.classList.add("card-pop"); }
+      seenIds[message.id] = true;
+      messages.appendChild(card);
       return;
     }
 
@@ -560,7 +564,8 @@ function renderMessages() {
     const meta = document.createElement("div");
     meta.className = "msg-meta";
     const timeEl = document.createElement("span");
-    timeEl.textContent = (starred[message.id] ? "\u2605 " : "") + (message.edited ? "edited " : "") + clockTime(when);
+    if (starred[message.id]) { timeEl.innerHTML = iconSvg("star", "star-mark"); }
+    timeEl.appendChild(document.createTextNode((message.edited ? "edited " : "") + clockTime(when)));
     meta.appendChild(timeEl);
     if (message.mine) {
       const state = message.status === "sending" || message.status === "failed" ? message.status : (message.seen ? "seen" : "delivered");
@@ -1116,11 +1121,11 @@ document.getElementById("create-group-button").addEventListener("click", functio
     .map(function (el) { return el.dataset.name; });
 
   if (groupName === "") {
-    toast("Please enter a group name");
+    fieldError(document.getElementById("group-name-input"), "Give the group a name");
     return;
   }
   if (groupName.includes("|")) {
-    toast("Group name cannot contain |");
+    fieldError(document.getElementById("group-name-input"), "The name cannot contain the | sign");
     return;
   }
   if (members.length === 0) {

@@ -2103,3 +2103,203 @@ body.typing #chat-input-bar { padding-bottom: 10px; }
 #wb-canvas { display: block; background: #fff; border-radius: 14px; box-shadow: var(--shadow); touch-action: none; cursor: crosshair; }
 #wb-tools { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
 #wb-colors, #wb-sizes { display: flex; align-items: center; justify-content: center; gap: 12px; }
+
+/* ======================================================================
+   Polish: softer shadows, springy pop-ins, nicer toasts and empty states
+   ====================================================================== */
+:root { --shadow: 0 14px 34px -12px color-mix(in srgb, var(--sent-bg-2) 42%, rgba(0, 0, 0, 0.55)); --ring: color-mix(in srgb, var(--sent-bg-2) 22%, transparent); }
+[data-mode="light"] { --shadow: 0 14px 34px -14px color-mix(in srgb, var(--sent-bg-2) 38%, rgba(60, 30, 40, 0.28)); }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* cards (games, events, boards) rise in and lift on hover */
+.card-pop { animation: bubble-in 0.5s var(--spring) both; }
+.game-card { transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease); }
+@media (hover: hover) { .game-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); } }
+.event-card:hover { transform: none; }
+
+/* chat list */
+@media (hover: hover) { .row-inner { transition: background 0.2s, transform 0.25s var(--ease); } .row-inner:hover { transform: translateX(2px); } }
+.badge:not(.muted) { box-shadow: 0 4px 10px -3px var(--glow); }
+li.enter .badge:not(.muted) { animation: badge-bump 0.7s var(--spring) both; animation-delay: calc(var(--i, 0) * 45ms + 350ms); }
+
+/* sheets: a little grab handle on top of every bottom sheet */
+#action-panel::before, #emoji-box::before, #gif-box::before, #forward-box::before, #poll-box::before, #new-chat-box::before, #theme-box::before,
+#event-box::before, #notes-box::before { content: ""; display: block; width: 38px; height: 4px; margin: 0 auto 10px; border-radius: 99px; background: color-mix(in srgb, var(--text) 22%, transparent); }
+@media (min-width: 600px) { #event-box::before, #notes-box::before { display: none; } }
+#action-sheet, #emoji-panel, #gif-panel, #forward-sheet, #poll-sheet, #new-chat-sheet, #theme-sheet, #event-new, #notes-sheet, #game-sheet, #translate-sheet { backdrop-filter: blur(7px) saturate(1.2); -webkit-backdrop-filter: blur(7px) saturate(1.2); }
+
+/* send button */
+#send-button { transition: transform 0.18s var(--ease), box-shadow 0.25s, background 0.25s; }
+#send-button:active { transform: scale(0.88); }
+#send-button.fly .i { animation: plane-fly 0.55s var(--ease); }
+@keyframes plane-fly { 0% { transform: none; opacity: 1; } 38% { transform: translate(16px, -16px) scale(0.8); opacity: 0; } 39% { transform: translate(-16px, 16px) scale(0.8); opacity: 0; } 100% { transform: none; opacity: 1; } }
+
+/* toast: icon, words and a bar that drains */
+#toast { display: flex; align-items: center; gap: 10px; overflow: hidden; max-width: min(88vw, 420px); padding: 11px 20px 13px 12px; border-radius: 18px; box-shadow: var(--shadow); }
+#toast.hidden { display: none; }
+#toast .toast-icon { flex: 0 0 auto; display: grid; place-items: center; width: 22px; height: 22px; font-size: 13px; font-weight: 800; color: #fff; background: #22c55e; border-radius: 50%; animation: pop-in 0.45s var(--spring) both; }
+#toast.warn .toast-icon { background: #f59e0b; }
+#toast .toast-bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: #22c55e; transform-origin: left; animation: toast-drain var(--life, 2.4s) linear forwards; }
+#toast.warn .toast-bar { background: #f59e0b; }
+#toast:hover .toast-bar { animation-play-state: paused; }
+@keyframes toast-drain { to { transform: scaleX(0); } }
+
+/* a field that needs fixing: red ring, shake and one friendly sentence */
+input.invalid, textarea.invalid { border-color: var(--bad) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 22%, transparent) !important; animation: shake 0.45s; }
+.field-error { display: flex; align-items: center; gap: 6px; margin: 6px 4px 0; font-size: 13px; font-weight: 600; color: var(--bad); animation: fade-up 0.3s var(--ease) both; }
+.field-error::before { content: "!"; display: grid; place-items: center; width: 16px; height: 16px; font-size: 11px; font-weight: 800; color: #fff; background: var(--bad); border-radius: 50%; }
+
+/* empty states */
+#empty-state::before, .notes-empty::before { content: "\1F4AC"; display: grid; place-items: center; width: 68px; height: 68px; margin: 0 auto 14px; font-size: 30px; border-radius: 22px; background: color-mix(in srgb, var(--sent-bg-2) 20%, var(--panel)); box-shadow: 0 12px 26px -14px var(--glow); animation: bob 3s ease-in-out infinite; }
+#empty-state[data-kind="search"]::before { content: "\1F50D"; }
+#empty-state[data-kind="group"]::before { content: "\1F465"; }
+#notes-list li.notes-empty { flex-direction: column; padding: 22px 0; text-align: center; }
+#notes-list li.notes-empty::before { content: "\1F4DD"; width: 54px; height: 54px; font-size: 24px; margin-bottom: 10px; }
+@keyframes bob { 50% { transform: translateY(-5px); } }
+
+/* things that are live get a gentle pulsing dot */
+#chat-subtitle.is-online::before, .game-card-status.your-turn::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; vertical-align: 1px; border-radius: 50%; background: currentColor; animation: dot-pulse 1.8s infinite; }
+.game-card-status.your-turn::before { color: #22c55e; }
+
+/* numbers bump when they change */
+.event-count.bump { display: inline-block; animation: count-bump 0.5s var(--spring); }
+@keyframes count-bump { 0% { transform: scale(1); } 40% { transform: scale(1.14); color: var(--hi); } 100% { transform: scale(1); } }
+
+/* connection bar: a moving shine while it reconnects, a green flash when it is back */
+#connection-status[data-state="wait"] { background-image: linear-gradient(90deg, transparent 20%, color-mix(in srgb, var(--st) 30%, transparent) 50%, transparent 80%); background-size: 220% 100%; animation: shimmer 1.8s linear infinite; }
+#connection-status.back { font-size: 0; animation: back-flash 2.4s var(--ease) both; }
+#connection-status.back::after { content: "\2713  Back online"; font-size: 11px; animation: pop-in 0.4s var(--spring) both; }
+@keyframes back-flash { 0% { background-color: color-mix(in srgb, #22c55e 40%, var(--bg)); } 100% { background-color: color-mix(in srgb, #22c55e 14%, var(--bg)); } }
+
+/* ======================================================================
+   Motion pass: little animations almost everywhere
+   (only things drawn once or on opening, so nothing replays when a chat redraws)
+   ====================================================================== */
+/* every button gets pressed in and springs back */
+button { transition: scale 0.18s var(--ease); }
+button:not(:disabled):active { scale: 0.94; }
+.icon-btn:not(:disabled):active { scale: 0.86; }
+@media (hover: hover) {
+  .icon-btn { transition: scale 0.2s var(--spring), background 0.2s; }
+  .icon-btn:hover { scale: 1.12; }
+  .avatar { transition: scale 0.25s var(--spring); }
+  li:hover > .row-inner .avatar, .avatar:hover { scale: 1.06; }
+  #emoji-box button:hover, .emoji-cell:hover { scale: 1.25; }
+  .reaction:hover { scale: 1.12; }
+  #attach-menu button:hover .i { animation: wiggle 0.5s var(--ease); }
+  .tab:hover { scale: 1.04; }
+}
+@keyframes wiggle { 25% { rotate: -10deg; } 60% { rotate: 8deg; } 100% { rotate: 0deg; } }
+
+/* tabs and switches */
+.tab.active { animation: tab-pop 0.45s var(--spring); }
+@keyframes tab-pop { 0% { scale: 0.88; } 60% { scale: 1.08; } 100% { scale: 1; } }
+.row-btn.on .switch { animation: switch-pop 0.4s var(--spring); }
+@keyframes switch-pop { 0% { scale: 0.9; } 55% { scale: 1.1; } 100% { scale: 1; } }
+
+/* the cards on the profile page, the details page and the new-group page float up one after another */
+#profile-sheet:not(.hidden) > *, #group-info:not(.hidden) > *, #starred-sheet:not(.hidden) > *, #new-group-screen:not(.hidden) > * { animation: rise 0.55s var(--ease) both; }
+#profile-sheet:not(.hidden) > :nth-child(2), #group-info:not(.hidden) > :nth-child(2) { animation-delay: 0.05s; }
+#profile-sheet:not(.hidden) > :nth-child(3), #group-info:not(.hidden) > :nth-child(3) { animation-delay: 0.1s; }
+#profile-sheet:not(.hidden) > :nth-child(4), #group-info:not(.hidden) > :nth-child(4) { animation-delay: 0.15s; }
+#profile-sheet:not(.hidden) > :nth-child(5), #group-info:not(.hidden) > :nth-child(5) { animation-delay: 0.2s; }
+#profile-sheet:not(.hidden) > :nth-child(n+6), #group-info:not(.hidden) > :nth-child(n+6) { animation-delay: 0.25s; }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+/* the buttons inside a sheet that just opened pop in a row */
+#action-panel:not(.hidden) button, #ctx-menu button { animation: rise 0.4s var(--ease) both; }
+#action-panel button:nth-child(2), #ctx-menu button:nth-child(2) { animation-delay: 0.03s; }
+#action-panel button:nth-child(3), #ctx-menu button:nth-child(3) { animation-delay: 0.06s; }
+#action-panel button:nth-child(4), #ctx-menu button:nth-child(4) { animation-delay: 0.09s; }
+#action-panel button:nth-child(n+5), #ctx-menu button:nth-child(n+5) { animation-delay: 0.12s; }
+
+/* a chat row glows once when a new message arrives */
+li.flash .row-inner { animation: row-flash 1.4s var(--ease); }
+@keyframes row-flash { 0%, 35% { background: color-mix(in srgb, var(--sent-bg-2) 26%, var(--bg)); } 100% { background: transparent; } }
+
+/* stories: the ring around an unseen story slowly breathes */
+.avatar.has-story.new { animation: story-breathe 2.6s ease-in-out infinite; }
+@keyframes story-breathe { 50% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4.5px #f97316, 0 0 0 8px rgba(236, 72, 153, 0.55); } }
+
+/* notes: new ones slide in, ticking pops, deleting slides away */
+#notes-list li.fresh { animation: row-in 0.4s var(--ease) both; }
+#notes-list li.leaving { opacity: 0; transform: translateX(40px); transition: opacity 0.24s, transform 0.24s var(--ease); }
+#notes-list li span { transition: color 0.3s; }
+.note-check.on.just { animation: tab-pop 0.45s var(--spring); }
+
+/* whiteboard and drawing: the chosen colour and size stand out */
+.draw-color, .draw-size { transition: scale 0.2s var(--spring), box-shadow 0.2s; }
+.draw-color.selected, .draw-size.selected { scale: 1.18; }
+
+/* ripple */
+.has-ripple { position: relative; overflow: hidden; }
+.ripple { position: absolute; border-radius: 50%; background: currentColor; opacity: 0.22; pointer-events: none; animation: ripple 0.6s var(--ease) forwards; }
+@keyframes ripple { from { transform: scale(0); opacity: 0.28; } to { transform: scale(1); opacity: 0; } }
+
+/* the drawing page: a fixed 3:4 sheet in the middle, the same shape on phone and laptop */
+#draw-area { display: grid; place-items: center; background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }
+#draw-canvas { background: #fff; border-radius: 18px; box-shadow: var(--shadow); }
+
+/* stories: on a laptop or tablet the story is a tall 9:16 frame in the middle, like on a phone */
+@media (min-aspect-ratio: 9/16) {
+  #story-viewer { inset: auto; left: 50%; top: 50%; width: min(100vw, calc(100dvh * 9 / 16)); height: min(100dvh, calc(100vw * 16 / 9)); translate: -50% -50%; border-radius: 22px; overflow: hidden; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.92); }
+  #story-viewer.hidden { display: none; }
+}
+/* the "new story" preview has one fixed tall shape on every screen */
+#story-preview { aspect-ratio: 9 / 14; height: auto; width: min(58%, 250px); margin: 0 auto; }
+#story-photo-preview { width: min(58%, 250px); max-height: none; aspect-ratio: 9 / 14; margin: 0 auto; }
+#story-photo-preview { object-fit: cover; }
+
+/* story replies: swipe up (or tap the box) to send a reaction or a message */
+#story-reply { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; pointer-events: none; }
+#story-reply.hidden { display: none; }
+#story-reply > * { pointer-events: auto; }
+#story-dim { position: absolute; inset: -100vh 0 0 0; background: rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+#story-reply.open #story-dim { opacity: 1; pointer-events: auto; }
+#story-reply-panel { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 0 14px calc(16px + env(safe-area-inset-bottom)); }
+#story-swipe-hint { display: flex; flex-direction: column; align-items: center; gap: 0; font-size: 12px; font-weight: 700; color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); transition: opacity 0.2s; }
+#story-swipe-hint .i { width: 18px; height: 18px; transform: rotate(180deg); animation: swipe-nudge 1.6s ease-in-out infinite; }
+@keyframes swipe-nudge { 0%, 100% { translate: 0 2px; opacity: 0.5; } 50% { translate: 0 -4px; opacity: 1; } }
+#story-reply.open #story-swipe-hint { display: none; }
+#story-react-row { display: flex; justify-content: space-between; padding: 0 6px; opacity: 0; max-height: 0; overflow: hidden; transform: translateY(14px); transition: opacity 0.25s, transform 0.3s var(--spring), max-height 0.3s; }
+#story-reply.open #story-react-row { opacity: 1; max-height: 70px; transform: none; }
+#story-react-row button { padding: 4px 6px; font-size: 32px; line-height: 1; background: none; border: 0; box-shadow: none; transition: scale 0.2s var(--spring); }
+#story-react-row button:hover { scale: 1.25; }
+#story-reply-row { display: flex; align-items: center; gap: 8px; }
+#story-reply-input { flex: 1; min-width: 0; padding: 13px 18px; font-size: 16px; color: #fff; background: rgba(0, 0, 0, 0.35); border: 1.5px solid rgba(255, 255, 255, 0.55); border-radius: 999px; outline: none; }
+#story-reply-input::placeholder { color: rgba(255, 255, 255, 0.8); }
+#story-reply-input:focus { border-color: #fff; background: rgba(0, 0, 0, 0.5); }
+#story-reply-send { display: none; width: 44px; height: 44px; padding: 0; place-items: center; color: #fff; background: var(--grad); border: 0; border-radius: 50%; }
+#story-reply.open #story-reply-send { display: grid; }
+#story-reply-send .i { width: 20px; height: 20px; }
+#story-like { width: 44px; height: 44px; padding: 0; font-size: 26px; background: none; border: 0; box-shadow: none; }
+#story-reply.open #story-like { display: none; }
+.story-caption { bottom: calc(120px + env(safe-area-inset-bottom)); }
+.story-float { position: absolute; bottom: 90px; z-index: 6; pointer-events: none; animation: story-float 1.8s var(--ease) both; }
+@keyframes story-float { 0% { opacity: 0; transform: translateY(0) scale(0.4); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), -420px) scale(1.2); } }
+body:has(#story-viewer:not(.hidden)) #toast { bottom: calc(250px + env(safe-area-inset-bottom)); }
+
+/* drawn icons instead of emoji */
+.x-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; color: var(--muted); }
+.x-btn .i { width: 20px; height: 20px; }
+.game-card-head, .event-line { display: flex; align-items: center; gap: 7px; }
+.game-card-head .i, .event-line .i { width: 17px; height: 17px; }
+.event-line .i { opacity: 0.85; }
+.gi { display: inline-flex; align-items: center; gap: 4px; }
+.gi .i { width: 20px; height: 20px; }
+.game-emoji .gi { gap: 8px; }
+.game-emoji .gi .i { width: 28px; height: 28px; }
+.game-wait .gi .i { width: 40px; height: 40px; }
+.game-wait .disc { width: 34px; height: 34px; }
+.disc { display: inline-block; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 -2px 3px rgba(0, 0, 0, 0.25); }
+.game-emoji .disc { width: 26px; height: 26px; }
+.disc.red { background: #ef4444; }
+.disc.yellow { background: #facc15; }
+svg.star-mark { width: 12px; height: 12px; margin-right: 3px; vertical-align: -1px; fill: currentColor; }
+.poll-label { display: inline-flex; align-items: center; gap: 5px; }
+.poll-label .i { width: 15px; height: 15px; stroke-width: 2.6; }
+.story-plus .i { width: 12px; height: 12px; stroke-width: 3; }
+#story-like .i { width: 30px; height: 30px; color: #fff; stroke-width: 2; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4)); transition: scale 0.2s var(--spring), color 0.2s, fill 0.2s; }
+#story-like:hover .i { scale: 1.15; }
+#story-like.liked .i { color: #ff3b5c; fill: #ff3b5c; animation: tab-pop 0.5s var(--spring); }
